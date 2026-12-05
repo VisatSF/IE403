@@ -39,19 +39,21 @@ Toàn bộ quy trình gồm 3 kịch bản chạy chính tùy theo nhu cầu:
 Chạy script [`build_global_graph.py`](build_global_graph.py) để thực hiện trọn vẹn:
 1. Đọc stream file thô `dblp.v8/dblp.txt` (hơn 3.1 triệu bài báo).
 2. Lọc thời gian giai đoạn lịch sử `1992 <= Year <= 2002`.
-3. Dựng đồ thị có hướng $G$ của các tác giả theo chiều lan truyền ảnh hưởng ($A \to B$).
-4. Tính toán trước các chỉ số mạng: `In-Degree`, `Out-Degree`, `PageRank`.
+3. Dựng đồ thị có hướng có trọng số $G$ của các tác giả theo chiều lan truyền ảnh hưởng ($A \to B$, `weight` = số cặp bài báo trích dẫn).
+4. Tính toán trước các chỉ số mạng: `in_degree`, `out_degree`, `weighted_in_degree`, `weighted_out_degree`, `pagerank`.
 5. Tự động kiểm thử tính hợp lệ (Validation) và đối sánh với mốc DeepCas.
-6. Xuất ra 2 file nhị phân vào thư mục `outp/`.
+6. Xuất ra 4 file vào thư mục `outp/`.
 
 ```bash
 python build_global_graph.py
 ```
 
-* **Thời gian thực thi:** Khoảng **50 – 60 giây**.
+* **Thời gian thực thi:** Khoảng **45 – 60 giây**.
 * **Đầu ra tạo thành:**
   * `outp/global_graph_1992_2002.pkl`
   * `outp/global_node_metrics.pkl`
+  * `outp/global_graph.txt` (định dạng chuẩn DeepCas)
+  * `outp/author_id_map.tsv` (ánh xạ `node_id` $\leftrightarrow$ tên tác giả)
 
 ---
 
@@ -81,14 +83,14 @@ python visualize_global_graph.py
      * Dashboard tương tác bằng Plotly.
      * Đã nhúng sẵn mã thư viện JavaScript (chạy hoàn toàn **offline**, mở trực tiếp bằng trình duyệt Chrome/Edge bằng cách click đúp).
   2. `outp/global_graph_static.png`:
-     * Ảnh tổng hợp 6 panel sắc nét (180 DPI).
+     * Ảnh tổng hợp 8 panel sắc nét (180 DPI), bao gồm phân phối trọng số cạnh và Top 5 cặp tác giả trích dẫn nhau nhiều nhất.
      * Dùng để dán trực tiếp vào slide thuyết trình hoặc file báo cáo Word/PDF.
 
 ---
 
 ## 4. Kiểm tra Kết quả Bàn giao
 
-Sau khi chạy xong, hãy kiểm tra thư mục `outp/` để đảm bảo có đầy đủ 4 file sản phẩm:
+Sau khi chạy xong, hãy kiểm tra thư mục `outp/` để đảm bảo có đầy đủ 6 file sản phẩm:
 
 ```bash
 # Kiểm tra danh sách file trên PowerShell
@@ -99,10 +101,12 @@ Kết quả kỳ vọng:
 
 | Tên File | Kích thước xấp xỉ | Ý nghĩa |
 | :--- | :--- | :--- |
-| `global_graph_1992_2002.pkl` | ~46 MB | Đồ thị NetworkX DiGraph chứa 133,857 tác giả & 2.26 triệu cạnh |
-| `global_node_metrics.pkl` | ~5.4 MB | Bảng Dictionary Python chứa chỉ số tra cứu của 133,857 tác giả |
-| `global_graph_dashboard.html` | ~5.0 MB | Trang web tương tác để thuyết minh kết quả |
-| `global_graph_static.png` | ~1.0 MB | Ảnh đồ thị tĩnh 6 panel phục vụ báo cáo |
+| `global_graph_1992_2002.pkl` | ~64.6 MB | Đồ thị NetworkX DiGraph chứa 133,857 tác giả & 2.26 triệu cạnh (có `weight`) |
+| `global_node_metrics.pkl` | ~5.4 MB | Bảng Dictionary Python chứa chỉ số tra cứu (unweighted, weighted & PageRank) |
+| `global_graph.txt` | ~19.5 MB | Đồ thị định dạng chuẩn DeepCas (`node_id\tnbr:weight...` hoặc `null`) |
+| `author_id_map.tsv` | ~2.9 MB | Bảng ánh xạ tên tác giả sang mã số nguyên `0..133856` |
+| `global_graph_dashboard.html` | ~5.1 MB | Trang web tương tác 8 panel để thuyết minh kết quả |
+| `global_graph_static.png` | ~1.0 MB | Ảnh đồ thị tĩnh 8 panel phục vụ báo cáo |
 
 ---
 

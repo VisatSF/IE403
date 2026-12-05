@@ -31,9 +31,11 @@ def compute_and_save(graph_path: str, metrics_path: str):
         G: nx.DiGraph = pickle.load(f)
     print(f"    Loaded: {G.number_of_nodes():,} nodes, {G.number_of_edges():,} edges")
 
-    print("--> Computing in-degree / out-degree ...")
-    in_deg  = dict(G.in_degree())
-    out_deg = dict(G.out_degree())
+    print("--> Computing in-degree / out-degree (unweighted & weighted) ...")
+    in_deg    = dict(G.in_degree())
+    out_deg   = dict(G.out_degree())
+    w_in_deg  = dict(G.in_degree(weight="weight"))
+    w_out_deg = dict(G.out_degree(weight="weight"))
 
     print("--> Computing PageRank (alpha=0.85, max_iter=100) ...")
     t0 = time.time()
@@ -46,9 +48,11 @@ def compute_and_save(graph_path: str, metrics_path: str):
 
     metrics = {
         node: {
-            "in_degree":  in_deg.get(node, 0),
-            "out_degree": out_deg.get(node, 0),
-            "pagerank":   pageranks.get(node, 0.0),
+            "in_degree":           in_deg.get(node, 0),
+            "out_degree":          out_deg.get(node, 0),
+            "weighted_in_degree":  w_in_deg.get(node, 0),
+            "weighted_out_degree": w_out_deg.get(node, 0),
+            "pagerank":            pageranks.get(node, 0.0),
         }
         for node in G.nodes()
     }
@@ -62,7 +66,8 @@ def compute_and_save(graph_path: str, metrics_path: str):
     # Quick sanity check
     sample = list(metrics.items())[:3]
     for nid, m in sample:
-        print(f"    '{nid}': in={m['in_degree']}, out={m['out_degree']}, pr={m['pagerank']:.6f}")
+        print(f"    '{nid}': in={m['in_degree']} (w={m['weighted_in_degree']}), "
+              f"out={m['out_degree']} (w={m['weighted_out_degree']}), pr={m['pagerank']:.6f}")
 
 
 if __name__ == "__main__":

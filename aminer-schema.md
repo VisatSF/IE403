@@ -48,8 +48,8 @@ Các thuộc tính của bài báo được đánh dấu bằng các ký hiệu 
 
 | Thành phần | Kiểu dữ liệu | Mô tả |
 | :--- | :--- | :--- |
-| **Nút (Nodes)** | `str` | **Tên tác giả** (trích xuất từ trường `#@`) |
-| **Cạnh (Edges) $A \to B$** | Cạnh có hướng | Tác giả $A$ **được tác giả $B$ trích dẫn** (chiều lan truyền ảnh hưởng) |
+| **Nút (Nodes)** | `str` (hoặc `int` trong `global_graph.txt`) | **Tên tác giả** (trường `#@`), ánh xạ sang mã số nguyên `0..133856` trong `author_id_map.tsv` |
+| **Cạnh (Edges) $A \to B$** | Cạnh có hướng, có trọng số (`weight`) | Tác giả $A$ **được tác giả $B$ trích dẫn**; `weight` = số cặp `(bài được trích dẫn, bài trích dẫn)` nối $A$ và $B$ |
 
 ### 3.2 Quy tắc tạo cạnh (Cartesian Product)
 
@@ -82,7 +82,9 @@ Cả bài trích dẫn ($P$) và bài được trích dẫn ($R$) đều phải 
 
 | Tên File | Định dạng | Mô tả & Cách sử dụng |
 | :--- | :--- | :--- |
-| `outp/global_graph_1992_2002.pkl` | Binary (`nx.DiGraph`) | Đồ thị mạng NetworkX chứa 133,857 tác giả và 2.26 triệu cạnh |
-| `outp/global_node_metrics.pkl` | Binary (`dict`) | Bảng tra cứu $O(1)$ chỉ số `{in_degree, out_degree, pagerank}` |
-| `outp/global_graph_dashboard.html` | HTML / JS (Plotly) | Dashboard tương tác offline kiểm tra phân phối bậc & mạng trích dẫn |
-| `outp/global_graph_static.png` | Hình ảnh PNG (180 DPI) | Ảnh tổng hợp 6 panel phục vụ slide thuyết trình và báo cáo |
+| `outp/global_graph_1992_2002.pkl` | Binary (`nx.DiGraph`) | Đồ thị mạng NetworkX chứa 133,857 tác giả, 2,266,378 cạnh có thuộc tính `weight` |
+| `outp/global_node_metrics.pkl` | Binary (`dict`) | Bảng tra cứu $O(1)$ `{in_degree, out_degree, weighted_in_degree, weighted_out_degree, pagerank}` |
+| `outp/global_graph.txt` | Text (chuẩn DeepCas) | Mỗi dòng: `<node_id>\t<nbr1>:<w1>\t<nbr2>:<w2>...` (nút không có hàng xóm ghi `<node_id>\tnull`) |
+| `outp/author_id_map.tsv` | TSV (`node_id\tauthor_name`) | Bảng ánh xạ giữa tên tác giả và mã nút số nguyên `0..133856` |
+| `outp/global_graph_dashboard.html` | HTML / JS (Plotly) | Dashboard tương tác offline 8 panel (kèm phân phối trọng số & Top 5 cặp tác giả) |
+| `outp/global_graph_static.png` | Hình ảnh PNG (180 DPI) | Ảnh tổng hợp 8 panel phục vụ slide thuyết trình và báo cáo |

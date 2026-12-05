@@ -53,8 +53,10 @@ D:\IE403\
 ├── dblp.v8\
 │   └── dblp.txt                 # Dữ liệu thô AMiner DBLP V8 (~800 MB)
 ├── outp\                        # Thư mục chứa toàn bộ sản phẩm bàn giao
-│   ├── global_graph_1992_2002.pkl   # Đồ thị NetworkX DiGraph đã serialize
+│   ├── global_graph_1992_2002.pkl   # Đồ thị NetworkX DiGraph đã serialize (có attr 'weight')
 │   ├── global_node_metrics.pkl      # Dict tra cứu {author: {in, out, pagerank}}
+│   ├── global_graph.txt             # Đồ thị chuẩn DeepCas (node_id\tnbr:weight... hoặc null)
+│   ├── author_id_map.tsv            # Ánh xạ node_id (0..133856) <-> author_name
 │   ├── global_graph_dashboard.html  # Dashboard tương tác Plotly (chạy offline)
 │   └── global_graph_static.png      # Ảnh tĩnh 6 panel phục vụ báo cáo (180 DPI)
 ├── build_global_graph.py        # Pipeline chính: Parse -> Dựng G -> Metrics -> Xuất file
@@ -90,4 +92,15 @@ with open("outp/global_node_metrics.pkl", "rb") as f:
 author = "Philip S. Yu"
 print(metrics[author])
 # Output: {'in_degree': 752, 'out_degree': 1134, 'pagerank': 0.000145...}
+
+# 3. Nạp bảng ánh xạ tác giả -> mã số nguyên (cho Task B / Cascade)
+author_to_id = {}
+with open("outp/author_id_map.tsv", "r", encoding="utf-8") as f:
+    next(f)  # bỏ dòng header: node_id\tauthor_name
+    for line in f:
+        nid, name = line.rstrip("\n").split("\t", 1)
+        author_to_id[name] = int(nid)
+
+print(author_to_id["Philip S. Yu"])
+# Đồ thị chuẩn DeepCas nằm tại: outp/global_graph.txt
 ```

@@ -11,8 +11,10 @@ Theo bai bao DeepCas (arXiv:1611.05373), Muc 4.1:
               = Chieu lan truyen thong tin/anh huong (cited -> citing)
 
 Input : dblp.v8/dblp.txt
-Output: global_graph_1992_2002.pkl     - nx.DiGraph (nodes = author names)
-        global_node_metrics.pkl        - dict {author: {in_degree, out_degree, pagerank}}
+Output: outp/global_graph_1992_2002.pkl - nx.DiGraph (nodes = author names, edge attr 'weight')
+        outp/global_node_metrics.pkl    - dict {author: {in_degree, out_degree, pagerank}}
+        outp/global_graph.txt           - DeepCas format (int node_id\tnbr:weight... or null)
+        outp/author_id_map.tsv          - Mapping node_id (int) <-> author_name (str)
 
 Paper target: 131,415 nodes | 842,542 edges (Table 1, DeepCas)
 """
@@ -28,8 +30,10 @@ INPUT_FILE  = os.path.join(BASE_DIR, "dblp.v8", "dblp.txt")
 OUTPUT_DIR  = os.path.join(BASE_DIR, "outp")
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 
-GRAPH_OUT   = os.path.join(OUTPUT_DIR, "global_graph_1992_2002.pkl")
-METRICS_OUT = os.path.join(OUTPUT_DIR, "global_node_metrics.pkl")
+GRAPH_OUT      = os.path.join(OUTPUT_DIR, "global_graph_1992_2002.pkl")
+METRICS_OUT    = os.path.join(OUTPUT_DIR, "global_node_metrics.pkl")
+DEEPCAS_OUT    = os.path.join(OUTPUT_DIR, "global_graph.txt")
+AUTHOR_MAP_OUT = os.path.join(OUTPUT_DIR, "author_id_map.tsv")
 
 YEAR_MIN, YEAR_MAX = 1992, 2002
 TARGET_NODES, TARGET_EDGES = 131_415, 842_542
@@ -142,10 +146,14 @@ def build_author_graph(paper_meta, paper_refs):
                 continue
 
             # Them canh cited_author -> citing_author (chieu lan truyen)
+            # Trong so = so cap (bai duoc trich dan, bai trich dan) noi 2 tac gia
             for a in a_authors:
                 for b in b_authors:
                     if a != b:
-                        G.add_edge(a, b)
+                        if G.has_edge(a, b):
+                            G[a][b]["weight"] += 1
+                        else:
+                            G.add_edge(a, b, weight=1)
                         edges_added += 1
 
         processed += 1
@@ -164,9 +172,11 @@ def build_author_graph(paper_meta, paper_refs):
 
 # === Tinh cac chi so mang ====================================================
 def compute_metrics(G):
-    print("--> Computing in-degree / out-degree ...")
-    in_deg  = dict(G.in_degree())
-    out_deg = dict(G.out_degree())
+    print("--> Computing in-degree / out-degree (unweighted & weighted) ...")
+    in_deg    = dict(G.in_degree())
+    out_deg   = dict(G.out_degree())
+    w_in_deg  = dict(G.in_degree(weight="weight"))
+    w_out_deg = dict(G.out_degree(weight="weight"))
 
     print("--> Computing PageRank (alpha=0.85, max_iter=100) ...")
     t0 = time.time()
@@ -179,9 +189,11 @@ def compute_metrics(G):
 
     metrics = {
         node: {
-            "in_degree":  in_deg.get(node, 0),
-            "out_degree": out_deg.get(node, 0),
-            "pagerank":   pageranks.get(node, 0.0),
+            "in_degree":           in_deg.get(node, 0),
+            "out_degree":          out_deg.get(node, 0),
+            "weighted_in_degree":  w_in_deg.get(node, 0),
+            "weighted_out_degree": w_out_deg.get(node, 0),
+            "pagerank":            pageranks.get(node, 0.0),
         }
         for node in G.nodes()
     }
@@ -189,7 +201,40 @@ def compute_metrics(G):
 
 
 # === Xuat file ===============================================================
-def export(G, metrics, graph_path, metrics_path):
+def export_deepcas_format(G, deepcas_path, map_path):
+    """
+    Xuat do thi theo dinh dang chung cua repo DeepCas:
+      - author_id_map.tsv : node_id<TAB>author_name (sap xep theo ten tac gia)
+      - global_graph.txt  : <node_id><TAB><nbr1>:<w1><TAB><nbr2>:<w2>...
+                            (neu khong co hang xom di ra: <node_id><TAB>null)
+    """
+    sorted_authors = sorted(G.nodes())
+    author_to_id = {author: idx for idx, author in enumerate(sorted_authors)}
+
+    print(f"--> Saving author map -> {map_path}")
+    with open(map_path, "w", encoding="utf-8", newline="\n") as f:
+        f.write("node_id\tauthor_name\n")
+        for idx, author in enumerate(sorted_authors):
+            f.write(f"{idx}\t{author}\n")
+
+    print(f"--> Saving DeepCas graph -> {deepcas_path}")
+    null_nodes = 0
+    with open(deepcas_path, "w", encoding="utf-8", newline="\n") as f:
+        for uid, author in enumerate(sorted_authors):
+            nbrs = sorted(G.successors(author), key=lambda v: author_to_id[v])
+            if not nbrs:
+                f.write(f"{uid}\tnull\n")
+                null_nodes += 1
+            else:
+                entries = "\t".join(
+                    f"{author_to_id[v]}:{G[author][v].get('weight', 1)}"
+                    for v in nbrs
+                )
+                f.write(f"{uid}\t{entries}\n")
+    print(f"    Exported {len(sorted_authors):,} lines ({null_nodes:,} isolated/sink nodes with 'null').")
+
+
+def export(G, metrics, graph_path, metrics_path, deepcas_path, map_path):
     print(f"--> Saving graph   -> {graph_path}")
     with open(graph_path, "wb") as f:
         pickle.dump(G, f, protocol=pickle.HIGHEST_PROTOCOL)
@@ -198,6 +243,7 @@ def export(G, metrics, graph_path, metrics_path):
     with open(metrics_path, "wb") as f:
         pickle.dump(metrics, f, protocol=pickle.HIGHEST_PROTOCOL)
 
+    export_deepcas_format(G, deepcas_path, map_path)
     print("==> All files exported successfully.")
 
 
@@ -235,11 +281,24 @@ def validate(graph_path, metrics_path):
     for rank, author in enumerate(top5, 1):
         print(f"    {rank}. {author}  (in-degree={G.in_degree(author)})")
 
-    # Edge direction check
-    sample_edges = list(G.edges())[:3]
-    print("\n  Edge sample (cited_author -> citing_author):")
-    for a, b in sample_edges:
-        print(f"    '{a}' -> '{b}'")
+    # Edge direction & weight check
+    sample_edges = list(G.edges(data=True))[:3]
+    print("\n  Edge sample (cited_author -> citing_author, weight):")
+    for a, b, data in sample_edges:
+        print(f"    '{a}' -> '{b}'  (weight={data.get('weight', 1)})")
+
+    total_weight = sum(d.get("weight", 1) for _, _, d in G.edges(data=True))
+    max_weight = max((d.get("weight", 1) for _, _, d in G.edges(data=True)), default=0)
+    print(f"  Edge weight sum: {total_weight:,} | max: {max_weight:,}")
+
+    # DeepCas format check
+    with open(AUTHOR_MAP_OUT, "r", encoding="utf-8") as f:
+        map_lines = sum(1 for _ in f) - 1  # exclude header
+    with open(DEEPCAS_OUT, "r", encoding="utf-8") as f:
+        graph_lines = sum(1 for _ in f)
+    print(f"  DeepCas files: author_id_map={map_lines:,} entries | global_graph.txt={graph_lines:,} lines")
+    assert map_lines == n_nodes, f"Map count mismatch: {map_lines} != {n_nodes}"
+    assert graph_lines == n_nodes, f"Graph line count mismatch: {graph_lines} != {n_nodes}"
 
     # So sanh voi bai bao
     node_ratio = n_nodes / TARGET_NODES
@@ -268,7 +327,7 @@ if __name__ == "__main__":
     paper_meta, paper_refs = parse_all_papers(INPUT_FILE)
     G       = build_author_graph(paper_meta, paper_refs)
     metrics = compute_metrics(G)
-    export(G, metrics, GRAPH_OUT, METRICS_OUT)
+    export(G, metrics, GRAPH_OUT, METRICS_OUT, DEEPCAS_OUT, AUTHOR_MAP_OUT)
     validate(GRAPH_OUT, METRICS_OUT)
 
     print(f"\nTask A complete in {time.time()-t_total:.1f}s total.")

@@ -65,27 +65,47 @@ pageranks = [m["pagerank"]   for m in metrics.values()]
 top20_cited    = sorted(metrics.items(), key=lambda x: x[1]["in_degree"], reverse=True)[:20]
 top20_pagerank = sorted(metrics.items(), key=lambda x: x[1]["pagerank"], reverse=True)[:20]
 
+# Edge weights & Top 5 most cited author pairs
+weights = [d.get("weight", 1) for _, _, d in G.edges(data=True)]
+weight_counts = collections.Counter(weights)
+w_x = sorted(weight_counts.keys())
+w_y = [weight_counts[k] for k in w_x]
+
+top5_pairs = sorted(
+    G.edges(data=True),
+    key=lambda x: x[2].get("weight", 1),
+    reverse=True
+)[:5]
+
+print("\n  Top 5 cap tac gia trich dan nhau nhieu nhat (Edge Weight):")
+for rank, (u, v, d) in enumerate(top5_pairs, 1):
+    print(f"    {rank}. {u} -> {v}  (weight={d.get('weight', 1):,})")
+print()
+
 # ==============================================================================
 # 1. TAO DASHBOARD PLOTLY (INTERACTIVE HTML)
 # ==============================================================================
 print("--> Dang tao Dashboard tuong tac (Plotly)...")
 
 fig = make_subplots(
-    rows=3, cols=2,
+    rows=4, cols=2,
     subplot_titles=(
         "1. So sanh voi Bai bao DeepCas (Table 1)",
         "2. Top 20 Tac gia duoc Trich dan nhieu nhat (In-Degree)",
         "3. Phan phoi In-Degree & Out-Degree (Log-Log Power Law)",
         "4. Top 20 Tac gia theo PageRank toan cuc",
         "5. Tuong quan In-Degree vs PageRank (Top 3,000 tac gia)",
-        "6. Mang trich dan cuc bo (Ego-Network) cua Philip S. Yu"
+        "6. Mang trich dan cuc bo (Ego-Network) cua Philip S. Yu",
+        "7. Phan phoi Trong so Canh (Edge Weight, Log-Log)",
+        "8. Top 5 Cap Tac gia Trich dan nhau nhieu nhat"
     ),
-    vertical_spacing=0.12,
+    vertical_spacing=0.09,
     horizontal_spacing=0.12,
     specs=[
         [{"type": "bar"}, {"type": "bar"}],
         [{"type": "scatter"}, {"type": "bar"}],
-        [{"type": "scatter"}, {"type": "scatter"}]
+        [{"type": "scatter"}, {"type": "scatter"}],
+        [{"type": "scatter"}, {"type": "bar"}]
     ]
 )
 
@@ -212,6 +232,29 @@ fig.add_trace(go.Scatter(
     showlegend=False
 ), row=3, col=2)
 
+# Panel 7: Edge Weight Distribution (Log-Log)
+fig.add_trace(go.Scatter(
+    x=w_x, y=w_y,
+    mode="markers",
+    name="Edge Weight",
+    marker=dict(size=6, color="#e377c2", opacity=0.8),
+    hovertemplate="Trong so %{x}: %{y:,} canh<extra></extra>"
+), row=4, col=1)
+
+# Panel 8: Top 5 most cited author pairs
+pair_labels = [f"{u} -> {v}" for u, v, _ in top5_pairs]
+pair_vals   = [d.get("weight", 1) for _, _, d in top5_pairs]
+fig.add_trace(go.Bar(
+    x=pair_vals[::-1],
+    y=pair_labels[::-1],
+    orientation="h",
+    name="Top Pairs",
+    marker_color="#17becf",
+    text=[f"{v:,}" for v in pair_vals[::-1]],
+    textposition="auto",
+    hovertemplate="<b>%{y}</b><br>So cap bai bao noi: %{x:,}<extra></extra>"
+), row=4, col=2)
+
 # Axis configurations
 fig.update_xaxes(type="log", title_text="So luong", row=1, col=1)
 fig.update_xaxes(title_text="So luong trich dan (In-Degree)", row=1, col=2)
@@ -222,14 +265,17 @@ fig.update_xaxes(type="log", title_text="In-Degree (Log scale)", row=3, col=1)
 fig.update_yaxes(type="log", title_text="PageRank (Log scale)", row=3, col=1)
 fig.update_xaxes(showgrid=False, zeroline=False, showticklabels=False, row=3, col=2)
 fig.update_yaxes(showgrid=False, zeroline=False, showticklabels=False, row=3, col=2)
+fig.update_xaxes(type="log", title_text="Trong so canh (Weight, Log scale)", row=4, col=1)
+fig.update_yaxes(type="log", title_text="So luong canh (Log scale)", row=4, col=1)
+fig.update_xaxes(title_text="Trong so (So cap bai bao)", row=4, col=2)
 
 fig.update_layout(
     title=dict(
         text="<b>Task A: Mạng Trích Dẫn Tác Giả Toàn Cục G (1992–2002) - Chuẩn DeepCas</b><br>"
-             f"<sup>Tong: {num_nodes:,} Tac gia (98.2% khop voi 131,415) | {num_edges:,} Canh quan he trich dan</sup>",
+             f"<sup>Tong: {num_nodes:,} Tac gia (98.2% khop voi 131,415) | {num_edges:,} Canh | Tong trong so: {sum(weights):,}</sup>",
         x=0.5
     ),
-    height=1200,
+    height=1550,
     template="plotly_white",
     font=dict(family="Segoe UI, Arial", size=11),
     showlegend=True
@@ -244,7 +290,7 @@ print(f"==> Da luu Dashboard tuong tac -> {HTML_OUT}")
 # ==============================================================================
 print("--> Dang tao anh tinh PNG (Matplotlib)...")
 plt.style.use("seaborn-v0_8-whitegrid" if "seaborn-v0_8-whitegrid" in plt.style.available else "default")
-fig2, axes = plt.subplots(3, 2, figsize=(16, 18))
+fig2, axes = plt.subplots(4, 2, figsize=(16, 22))
 fig2.suptitle(
     f"Task A: Author Citation Network G (1992–2002)\n"
     f"{num_nodes:,} Authors (vs target 131,415) | {num_edges:,} Citation Edges",
@@ -324,6 +370,25 @@ labels = {n: n.split()[-1] for n in subG.nodes()}
 nx.draw_networkx_labels(subG, pos, labels, ax=ax, font_size=8)
 ax.set_title(f"6. Mang trich dan cuc bo quanh '{root_author}'", fontweight="bold")
 ax.axis("off")
+
+# 7. Edge Weight Distribution (Log-Log)
+ax = axes[3, 0]
+ax.scatter(w_x, w_y, s=14, color="#e377c2", alpha=0.8)
+ax.set_xscale("log")
+ax.set_yscale("log")
+ax.set_xlabel("Trong so canh (Weight = so cap bai bao)")
+ax.set_ylabel("So luong canh")
+ax.set_title(f"7. Phan phoi Trong so Canh (1 -> {max(w_x):,}, Log-Log)", fontweight="bold")
+
+# 8. Top 5 most cited author pairs
+ax = axes[3, 1]
+ax.barh(range(len(top5_pairs)), pair_vals[::-1], color="#17becf")
+ax.set_yticks(range(len(top5_pairs)))
+ax.set_yticklabels(pair_labels[::-1], fontsize=9)
+ax.set_xlabel("Trong so (So cap bai bao noi)")
+ax.set_title("8. Top 5 Cap Tac gia Trich dan nhau nhieu nhat", fontweight="bold")
+for i, v in enumerate(pair_vals[::-1]):
+    ax.text(v + max(pair_vals) * 0.01, i, f"{v:,}", va="center", fontsize=9)
 
 plt.tight_layout(rect=[0, 0, 1, 0.97])
 fig2.savefig(PNG_OUT, dpi=180, bbox_inches="tight")
