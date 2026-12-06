@@ -104,3 +104,15 @@ with open("outp/author_id_map.tsv", "r", encoding="utf-8") as f:
 print(author_to_id["Philip S. Yu"])
 # Đồ thị chuẩn DeepCas nằm tại: outp/global_graph.txt
 ```
+
+<!-- TASK_B_STATS_START -->
+## Task B: Bộ dữ liệu cascade (2003–2009)
+
+Chạy lại pipeline bằng `python build_cascades.py`; có thể đặt seed bằng `--seed N` hoặc dùng `--fallback-id` để chạy thử khi thiếu bảng ánh xạ tác giả. Đầu vào mặc định gồm `dblp.v8/dblp.txt`, `outp/global_graph_1992_2002.pkl` và `outp/author_id_map.tsv`. Lần chạy này dùng seed `403`. Do AMiner chỉ cung cấp năm xuất bản, pipeline dùng năm làm mốc thời gian: `V^t` gồm tác giả bài gốc và tác giả các bài trích dẫn bài đó đến hết năm `year+t`; `V^(t+Δt)` mở rộng thêm `Δt` năm. Cạnh cascade được dựng từ quan hệ trích dẫn trong dữ liệu thô, còn các nút phải có trong bảng ánh xạ của G. Đây là xấp xỉ theo năm, không dùng được ngày xuất bản chính xác. DeepCas Table 1 (t=1) báo trung bình 16.4/10.6/8.8 nút và 56.8/29.5/22.6 cạnh mỗi cascade cho train/val/test; đồ thị G hiện tại có nhiều cạnh hơn mốc bài báo.
+
+1. Số mẫu sau lọc: train **248.179** (DeepCas: 3.044), val **60.060** (509), test **62.098** (517).
+2. Số nút trung bình mỗi cascade: train **2,27**, val **2,05**, test **1,97**.
+3. Số cạnh trung bình mỗi cascade: train **5,50**, val **5,71**, test **3,81**.
+4. Tỷ lệ cascade có `Δs = 0` trước khi giảm mẫu: **86,52%**.
+5. Tỷ lệ cascade có `Δs = 0` sau khi giảm mẫu: **76,24%**.
+<!-- TASK_B_STATS_END -->

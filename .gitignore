@@ -3,6 +3,8 @@ dblp.v8/
 *.txt
 !requirements.txt
 !outp/global_graph.txt
+!outp/cascades/
+!outp/cascades/*.txt
 
 # Python cache & virtual environment
 __pycache__/
