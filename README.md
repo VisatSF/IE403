@@ -4,6 +4,8 @@
 > **Bài báo gốc tham chiếu:** *DeepCas: an End-to-end Predictor of Information Cascades* (Cheng Li et al., WWW 2017)  
 > **Bộ dữ liệu:** [AMiner DBLP Citation Network V8](https://aminer.org/citation)
 
+> **Task C – Mô hình DeepCas (PyTorch):** xem [`task_c/README.md`](task_c/README.md), gồm random walk, mô hình, test và cách chạy. Tài liệu nằm trong [`docs/`](docs/): [tóm tắt bài](docs/Tom_tat_DeepCas.md) và [đối chiếu với `gen_walks` của tác giả](docs/gen_walks_note.md).
+
 ---
 
 ## 1. Tổng quan & Vai trò của Task A
