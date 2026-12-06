@@ -84,6 +84,6 @@ g_c^t (Task B/Đức, cascade_*.txt) ┘
 
 Chỉ Bước 1 đọc trực tiếp đồ thị. Từ Embedding trở đi, mọi thứ là tham số học được.
 
-- `deepcas_walk.py`: cài Bước 1. Hàm `sample_walks(cascade, global_graph, mode, K=200, T=10, alpha=0.01, seed)` trả về K danh sách mã nút.
-- `deepcas_model.py`: cài Bước 2–4 bằng PyTorch. `walks_to_tensor` đổi các chuỗi sang tensor (N, K, T), rồi `DeepCas(n_nodes)(walks, sizes)` trả về f(g_c).
-- `gen_walks_note.md`: so sánh `deepcas_walk.py` với `gen_walks.py` trong repo của tác giả.
+- [`task_c/deepcas_walk.py`](../task_c/deepcas_walk.py): cài Bước 1. Hàm `sample_walks(cascade, global_graph, mode, K=200, T=10, alpha=0.01, seed)` trả về K danh sách mã nút.
+- [`task_c/deepcas_model.py`](../task_c/deepcas_model.py): cài Bước 2–4 bằng PyTorch. `walks_to_tensor` đổi các chuỗi sang tensor (N, K, T), rồi `DeepCas(n_nodes)(walks, sizes)` trả về f(g_c).
+- [`gen_walks_note.md`](gen_walks_note.md): so sánh `deepcas_walk.py` với `gen_walks.py` trong repo của tác giả.

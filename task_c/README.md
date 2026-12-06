@@ -7,8 +7,8 @@ Phần này cài DeepCas (Li, Ma, Guo, Mei, WWW 2017) từ random walk đến d�
 | `deepcas_walk.py` | Bước 1: lấy K = 200 chuỗi random walk × T = 10 nút từ một cascade (tuần 1) |
 | `deepcas_model.py` | Bước 2–4: embedding → Bi-GRU → attention hai tầng (công thức 4) → MLP |
 | `test_deepcas_walk.py`, `test_deepcas_model.py` | Kiểm thử, có cả bài chạy thử overfit 20 mẫu giả |
-| `Tom_tat_DeepCas.md` | Bản tóm tắt bài, đã sửa theo công thức (4) |
-| `gen_walks_note.md` | So sánh với `gen_walks.py` của tác giả, kèm ghi chú định dạng file cho nhóm |
+| [`docs/Tom_tat_DeepCas.md`](../docs/Tom_tat_DeepCas.md) | Bản tóm tắt bài, đã sửa theo công thức (4) |
+| [`docs/gen_walks_note.md`](../docs/gen_walks_note.md) | So sánh với `gen_walks.py` của tác giả, kèm ghi chú định dạng file cho nhóm |
 
 ## Cài đặt và chạy lại từ đầu
 

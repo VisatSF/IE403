@@ -30,6 +30,7 @@ cộng 1. Bi-GRU dùng pack_padded_sequence nên GRU ngược bắt đầu từ 
 cùng, và vị trí đệm có h = 0 (không đóng góp vào tổng ở công thức (4)).
 
 Chạy thử overfit 20 mẫu giả:  python deepcas_model.py
+Tóm tắt bài: docs/Tom_tat_DeepCas.md · đối chiếu gen_walks: docs/gen_walks_note.md
 """
 
 from __future__ import annotations
