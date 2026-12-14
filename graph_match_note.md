@@ -16,16 +16,16 @@
 
 | Chỉ số mạng toàn cục $G$ | Kết quả của Nhóm | Mục tiêu DeepCas (Table 1) | Mức độ khớp & Đánh giá |
 | :--- | :---: | :---: | :--- |
-| **Số Nút (Tác giả)** | **133,857** | **131,415** | ✅ **Khớp 98.2%** (chênh lệch chỉ 1.8%) |
+| **Số Nút (Tác giả)** | **133,857** | **131,415** | ✅ **Phù hợp** (lệch +1.86%) |
 | **Số Cạnh (Quan hệ tác giả)** | **2,266,378** | **842,542** | ℹ️ Cao hơn 2.69x do hiệu ứng tích Descartes đồng tác giả |
 | **Lượt trích dẫn bài báo gốc** | **718,679 – 931,324** | **842,542** | ✅ Con số 842,542 của bài nằm trọn trong khoảng này |
-| **Thời gian chạy pipeline** | **~53 giây** | — | Tối ưu hóa stream parsing line-by-line |
+| **Thời gian chạy pipeline** | **~53 giây** | n/a | Tối ưu hóa stream parsing line-by-line |
 
 ---
 
-## 3. Thử Nghiệm Các Cách Dựng Đồ Thị Khác (Tuần 2 — Kiểm Tra Lệch Số Cạnh)
+## 3. Thử Nghiệm Các Cách Dựng Đồ Thị Khác (Tuần 2: Kiểm Tra Lệch Số Cạnh)
 
-Nhằm kiểm tra xem số cạnh **842,542** trong Table 1 của DeepCas có đạt được bằng cách dựng khác hay không (ngưỡng mục tiêu: lọt vào khoảng **±20%** của `842,542`, tức `674,034 – 1,011,050` cạnh, đồng thời giữ đúng bản chất đồ thị và số nút ~`131,415`), nhóm đã chạy thử nghiệm đối chiếu cả 3 phương án trên cùng dữ liệu `dblp.v8/dblp.txt` (1992–2002):
+Nhằm kiểm tra xem số cạnh **842,542** trong Table 1 của DeepCas có đạt được bằng cách dựng khác hay không (ngưỡng mục tiêu: lọt vào khoảng **±20%** của `842,542`, tức `674,034 – 1,011,050` cạnh, đồng thời giữ đúng bản chất đồ thị và số nút ~`131,415`), nhóm đã chạy thử nghiệm đối chiếu cả 3 phương án (mỗi thử nghiệm chạy một lần, chưa chạy lại để kiểm tra độ lặp) trên cùng dữ liệu `dblp.v8/dblp.txt` (1992–2002):
 
 | Phương án dựng đồ thị | Số Nút | Sai lệch Nút vs `131,415` | Số Cạnh | Sai lệch Cạnh vs `842,542` | Lọt ±20% Cạnh? | Đánh giá |
 | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
@@ -42,20 +42,22 @@ Nhằm kiểm tra xem số cạnh **842,542** trong Table 1 của DeepCas có đ
 
 ## 4. Nhận Xét Mức Độ Khớp (2–3 Dòng Chuẩn Báo Cáo)
 
-1. **Về số lượng nút (Tác giả):** Kết quả đạt **133,857 nút**, khớp gần như tuyệt đối (**98.2%**) với mốc **131,415 nút** trong Table 1 của bài báo DeepCas. Điều này khẳng định 100% không gian đồ thị nền $G$ trong nghiên cứu là không gian **Tác giả (Authors)**, không phải Bài báo.
-2. **Về số lượng cạnh (Quan hệ trích dẫn):** Đồ thị của nhóm đạt **2,266,378 cạnh**, cao hơn con số 842,542 do hiệu ứng tích Descartes giữa các nhóm đồng tác giả ($|A_{\text{cited}}| \times |B_{\text{citing}}|$ cạnh cho mỗi bài báo nhiều tác giả). Con số 842,542 của bài báo phản ánh số lượng liên kết trích dẫn giữa các bài báo gốc (trong dữ liệu DBLP dao động từ 718k đến 931k lượt) trước khi mở rộng thành các cặp tác giả.
+1. **Về số lượng nút (Tác giả):** Kết quả đạt **133,857 nút**, lệch +1.86% so với mốc **131,415 nút** trong Table 1 của bài báo DeepCas. Con số này **phù hợp với** việc nút của $G$ là **tác giả** (không phải bài báo), cùng định nghĩa với bài. Phần chênh 1.86% **có thể do** khác phiên bản dữ liệu hoặc cách xử lý tên tác giả; nhóm chưa kiểm chứng nguyên nhân. Tên tác giả chưa được chuẩn hóa nên một số nút là cùng một người hoặc là nút nhiễu.
+2. **Về số lượng cạnh (Quan hệ trích dẫn):** Đồ thị của nhóm đạt **2,266,378 cạnh**, cao hơn con số 842,542 do hiệu ứng tích Descartes giữa các nhóm đồng tác giả ($|A_{\text{cited}}| \times |B_{\text{citing}}|$ cạnh cho mỗi bài báo nhiều tác giả). Con số 842,542 của bài **có thể** là số liên kết ở mức bài báo (trong dữ liệu DBLP, số trích dẫn giữa các bài nằm trong khoảng 718k đến 931k), nhưng bài không nói rõ cách đếm nên đây chỉ là giả thuyết chưa xác nhận. Thử nghiệm 2 (717,353 cạnh mức bài báo) là cách duy nhất gần mốc cạnh, nhưng nút lại là bài báo nên sai thực thể.
 
 ---
 
 ## 5. Các Thông Số Mạng Nổi Bật
 
+> Mô tả lĩnh vực của từng học giả dưới đây là hiểu biết chung, chưa đối chiếu với dữ liệu.
+
 * **Phân phối bậc:** In-degree tối đa là **752** (trung bình: **16.93**).
 * **Top 5 học giả được trích dẫn nhiều nhất (giai đoạn 1992–2002):**
-  1. **Philip S. Yu** (752 lượt trích dẫn) — Học giả tiên phong về Khai phá Dữ liệu (Data Mining).
-  2. **Kang G. Shin** (717 lượt trích dẫn) — Hệ thống phân tán và mạng máy tính.
-  3. **Alok N. Choudhary** (712 lượt trích dẫn) — Tính toán hiệu năng cao.
-  4. **Mahmut T. Kandemir** (662 lượt trích dẫn) — Kiến trúc máy tính và biên dịch.
-  5. **Ian T. Foster** (650 lượt trích dẫn) — Người đặt nền móng cho tính toán lưới (Grid Computing).
+  1. **Philip S. Yu** (752 lượt trích dẫn): Học giả tiên phong về Khai phá Dữ liệu (Data Mining).
+  2. **Kang G. Shin** (717 lượt trích dẫn): Hệ thống phân tán và mạng máy tính.
+  3. **Alok N. Choudhary** (712 lượt trích dẫn): Tính toán hiệu năng cao.
+  4. **Mahmut T. Kandemir** (662 lượt trích dẫn): Kiến trúc máy tính và biên dịch.
+  5. **Ian T. Foster** (650 lượt trích dẫn): Người đặt nền móng cho tính toán lưới (Grid Computing).
 * **Đường dẫn tệp bàn giao:**
   * Đồ thị nền $G$ (NetworkX + `weight`): `outp/global_graph_1992_2002.pkl`
   * Bảng tra cứu chỉ số mạng: `outp/global_node_metrics.pkl`
