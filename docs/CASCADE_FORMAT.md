@@ -1,40 +1,39 @@
-# Cascade file format
+# Định dạng tệp cascade
 
-The files `cascade_train.txt`, `cascade_val.txt`, and `cascade_test.txt` contain
-one cascade per line. UTF-8 text is used, with exactly seven tab-separated
-fields and no header:
+Các tệp `cascade_train.txt`, `cascade_val.txt` và `cascade_test.txt` lưu mỗi
+cascade trên một dòng. Tệp dùng mã hóa UTF-8, không có dòng tiêu đề; mỗi dòng
+có đúng **7 trường**, ngăn cách bằng ký tự tab:
 
-| Position | Field | Type | Meaning |
+| Vị trí | Tên trường | Kiểu dữ liệu | Ý nghĩa |
 |---:|---|---|---|
-| 1 | `cascade_id` | string | AMiner paper ID of the original paper. |
-| 2 | `start_node_id` | integer | ID of the original paper's first author, from `outp/author_id_map.tsv`. |
-| 3 | `num_nodes` | nonnegative integer | Number of nodes listed in field 4. |
-| 4 | `node_ids` | space-separated integers | All cascade author IDs, each taken from `outp/author_id_map.tsv`. |
-| 5 | `edges` | space-separated triples, or `null` | Each directed edge is `source:target:weight`. Only edges from `outp/global_graph.txt` with both endpoints in field 4 are included. |
-| 6 | `delta_s` | nonnegative integer | Raw growth, `|V^(t+Δt)| - |V^t|`. |
-| 7 | `label` | finite float | `log2(delta_s + 1)`. |
+| 1 | `cascade_id` | chuỗi | Mã bài báo AMiner làm bài gốc của cascade. |
+| 2 | `start_node_id` | số nguyên | ID của tác giả đầu tiên bài gốc, tra trong `outp/author_id_map.tsv`. |
+| 3 | `num_nodes` | số nguyên không âm | Số nút được liệt kê ở trường 4. |
+| 4 | `node_ids` | các số nguyên, cách nhau bằng dấu cách | ID của toàn bộ tác giả trong cascade; mỗi ID lấy từ `outp/author_id_map.tsv`. |
+| 5 | `edges` | các bộ ba cách nhau bằng dấu cách, hoặc `null` | Mỗi cạnh có dạng `source:target:weight`. Chỉ xuất cạnh từ `outp/global_graph.txt` khi cả hai đầu mút đều nằm trong trường 4. |
+| 6 | `delta_s` | số nguyên không âm | Mức tăng quy mô thô: `|V^(t+Δt)| - |V^t|`. |
+| 7 | `label` | số thực hữu hạn | Nhãn hồi quy: `log2(delta_s + 1)`. |
 
-For example, a line has this shape:
+Ví dụ minh họa cấu trúc một dòng (ký hiệu `<TAB>` đại diện cho một ký tự tab):
 
 ```text
 paper_id<TAB>start_id<TAB>3<TAB>start_id other_id third_id<TAB>start_id:other_id:2 other_id:third_id:1<TAB>4<TAB>2.32192809489
 ```
 
-The example above illustrates the syntax only; IDs and weights in generated
-files are read from the project inputs. When there are no induced edges, field
-5 is the literal `null`. Field 4 is still populated for a nonempty cascade.
-The start node is the first author of the original paper and must appear in
-field 4.
+Đây chỉ là ví dụ về cú pháp; ID và trọng số trong dữ liệu được tạo ra lấy từ
+các tệp đầu vào của dự án. Nếu cascade không có cạnh cảm sinh, trường 5 ghi
+đúng chữ `null`. Cascade không rỗng vẫn phải liệt kê các nút ở trường 4. Nút
+xuất phát là tác giả đầu tiên của bài gốc và phải có mặt trong danh sách nút.
 
-## Reader requirements
+## Hướng dẫn đọc tệp
 
-Split each line on tab and require exactly seven fields. Parse field 2 and the
-tokens in field 4 as integers; verify that `num_nodes` equals the number of
-field 4 tokens. Parse field 5 as `null` or triples separated by spaces, with
-each triple split on `:` into integer source, integer target, and integer
-weight. Parse fields 6 and 7 as integer and float. Check that every edge
-endpoint belongs to the node list and that the label equals
-`log2(delta_s + 1)` within floating-point tolerance.
+Tách mỗi dòng theo tab và yêu cầu đúng 7 trường. Đọc trường 2 và các giá trị ở
+trường 4 thành số nguyên; kiểm tra `num_nodes` bằng số ID trong trường 4. Đọc
+trường 5 là `null` hoặc danh sách bộ ba phân tách bằng dấu cách; tách từng bộ
+ba theo dấu `:` để lấy ID nguồn, ID đích và trọng số dạng số nguyên. Đọc
+trường 6 thành số nguyên và trường 7 thành số thực. Kiểm tra mọi đầu mút cạnh
+đều thuộc danh sách nút, nút xuất phát thuộc danh sách nút, và nhãn bằng
+`log2(delta_s + 1)` trong sai số số thực cho phép.
 
-The project includes a real 1,000-line example at
+Dự án có tệp mẫu thật gồm 1.000 dòng tại
 [`cascade_sample_1000.txt`](cascade_sample_1000.txt).
