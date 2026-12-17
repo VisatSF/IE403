@@ -108,11 +108,37 @@ print(author_to_id["Philip S. Yu"])
 <!-- TASK_B_STATS_START -->
 ## Task B: Bộ dữ liệu cascade (2003–2009)
 
-Chạy lại pipeline bằng `python build_cascades.py`; có thể đặt seed bằng `--seed N` hoặc dùng `--fallback-id` để chạy thử khi thiếu bảng ánh xạ tác giả. Đầu vào mặc định gồm `dblp.v8/dblp.txt`, `outp/global_graph_1992_2002.pkl` và `outp/author_id_map.tsv`. Lần chạy này dùng seed `403`. Do AMiner chỉ cung cấp năm xuất bản, pipeline dùng năm làm mốc thời gian: `V^t` gồm tác giả bài gốc và tác giả các bài trích dẫn bài đó đến hết năm `year+t`; `V^(t+Δt)` mở rộng thêm `Δt` năm. Cạnh cascade được dựng từ quan hệ trích dẫn trong dữ liệu thô, còn các nút phải có trong bảng ánh xạ của G. Đây là xấp xỉ theo năm, không dùng được ngày xuất bản chính xác. DeepCas Table 1 (t=1) báo trung bình 16.4/10.6/8.8 nút và 56.8/29.5/22.6 cạnh mỗi cascade cho train/val/test; đồ thị G hiện tại có nhiều cạnh hơn mốc bài báo.
+Chạy lại bằng `python build_cascades.py` (có thể đặt `--seed N`). Đầu vào: `dblp.v8/dblp.txt`, `outp/global_graph.txt`, `outp/author_id_map.tsv`. Seed: `403`. Cascade gồm tác giả bài gốc và tác giả các bài trích dẫn trong cửa sổ. Cạnh là đồ thị con cảm sinh từ G: chỉ giữ cạnh có cả hai đầu trong danh sách nút, lấy trọng số từ `global_graph.txt`. Dữ liệu chỉ có năm xuất bản nên cửa sổ thời gian là xấp xỉ theo năm. Cấu hình chính: mọi bài gốc trong 2003–2009 có tác giả đầu tiên thuộc G; không áp thêm ngưỡng kích thước hoặc điều kiện cạnh. Các bộ lọc khác trong bảng là giả thuyết khảo sát, không được nêu như điều kiện trong bài báo. G hiện tại có 2.266.378 cạnh, khác mốc 842.542 cạnh trong bài báo nên số cạnh cascade có thể lệch đáng kể.
 
-1. Số mẫu sau lọc: train **248.179** (DeepCas: 3.044), val **60.060** (509), test **62.098** (517).
-2. Số nút trung bình mỗi cascade: train **2,27**, val **2,05**, test **1,97**.
-3. Số cạnh trung bình mỗi cascade: train **5,50**, val **5,71**, test **3,81**.
-4. Tỷ lệ cascade có `Δs = 0` trước khi giảm mẫu: **86,52%**.
-5. Tỷ lệ cascade có `Δs = 0` sau khi giảm mẫu: **76,24%**.
+1. Số mẫu sau lọc và downsample: train **122,797** (DeepCas 3,044), val **21,927** (509), test **21,336** (517).
+2. Số nút trung bình/cascade: train **2.65**, val **2.32**, test **2.21**.
+3. Số cạnh trung bình/cascade: train **1.58**, val **0.78**, test **0.62**.
+4. Cascade Δs = 0 trước downsampling: **85.16%**.
+5. Cascade Δs = 0 sau downsampling: **74.16%**.
+
+Cảnh báo: cascade có bài gốc năm 2007 dùng trích dẫn đến hết năm 2009 để tính nhãn (`t=1`, `Δt=1`).
+
+### Khảo sát giả thuyết lọc mẫu
+
+Số cascade và trung bình kích thước được tính sau khi giảm một nửa cascade có `Δs=0` trong từng tập.
+
+| Giả thuyết | Tập | Số cascade | Nút TB | Cạnh TB |
+|---|---:|---:|---:|---:|
+| Mốc: bài gốc có tác giả đầu trong G | train | 122,797 | 2.65 | 1.58 |
+| Mốc: bài gốc có tác giả đầu trong G | val | 21,927 | 2.32 | 0.78 |
+| Mốc: bài gốc có tác giả đầu trong G | test | 21,336 | 2.21 | 0.62 |
+| Có ít nhất một bài trích dẫn trong cửa sổ t | train | 27,869 | 5.16 | 4.26 |
+| Có ít nhất một bài trích dẫn trong cửa sổ t | val | 4,981 | 4.41 | 2.16 |
+| Có ít nhất một bài trích dẫn trong cửa sổ t | test | 4,692 | 4.16 | 1.68 |
+| Kích thước cascade tối thiểu 2 nút | train | 80,196 | 3.53 | 2.41 |
+| Kích thước cascade tối thiểu 2 nút | val | 12,528 | 3.32 | 1.36 |
+| Kích thước cascade tối thiểu 2 nút | test | 11,592 | 3.23 | 1.12 |
+| Kích thước cascade tối thiểu 5 nút | train | 14,126 | 7.94 | 8.35 |
+| Kích thước cascade tối thiểu 5 nút | val | 1,831 | 7.87 | 5.10 |
+| Kích thước cascade tối thiểu 5 nút | test | 1,590 | 7.67 | 4.17 |
+| Có ít nhất một cạnh cảm sinh từ G | train | 42,170 | 4.40 | 4.60 |
+| Có ít nhất một cạnh cảm sinh từ G | val | 4,865 | 4.40 | 3.50 |
+| Có ít nhất một cạnh cảm sinh từ G | test | 4,195 | 4.31 | 3.10 |
+
+DeepCas Table 1 (t=1) tham chiếu: 3.044/509/517 cascade; nút trung bình 16,4/10,6/8,8; cạnh trung bình 56,8/29,5/22,6 (train/val/test).
 <!-- TASK_B_STATS_END -->
