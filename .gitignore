@@ -5,6 +5,7 @@ dblp.v8/
 !outp/global_graph.txt
 !outp/cascades/
 !outp/cascades/*.txt
+!docs/cascade_sample_1000.txt
 
 # Python cache & virtual environment
 __pycache__/
