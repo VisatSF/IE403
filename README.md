@@ -1,6 +1,6 @@
 # Task A: Xử lý Dữ liệu Thô AMiner DBLP & Dựng Đồ thị Toàn cục $G$ (1992–2002)
 
-> **Đồ án:** Dự đoán Khả năng Bùng nổ Thông tin dựa trên các Đặc trưng Thủ công (Information Cascade Prediction via Hand-crafted Features)  
+> **Đồ án:** Dự đoán lan truyền thông tin (information cascade) bằng mô hình học sâu end-to-end DeepCas, cài bằng PyTorch  
 > **Bài báo gốc tham chiếu:** *DeepCas: an End-to-end Predictor of Information Cascades* (Cheng Li et al., WWW 2017)  
 > **Bộ dữ liệu:** [AMiner DBLP Citation Network V8](https://aminer.org/citation)
 
@@ -12,7 +12,7 @@
 
 Trong toàn bộ pipeline của đồ án, **Task A** đóng vai trò là **Nền móng Dữ liệu Toàn cục (Global Data Foundation)**:
 * **Cung cấp cho Task B (Lọc Cascade):** Đồ thị nền toàn cục $G$ để Task B lọc và trích xuất vết lan truyền thông tin $g_c^t$ của các bài báo xuất bản sau năm 2002.
-* **Cung cấp cho Task C (Trích xuất Đặc trưng & Huấn luyện ML):** Bảng tra cứu $O(1)$ các chỉ số mạng toàn cục (`In-Degree`, `Out-Degree`, `PageRank`) để gắn đặc trưng cho các bài báo gốc (Root) và những người tham gia sớm (Early Adopters).
+* **Cung cấp cho Task C (Random walk và mô hình DeepCas):** File `global_graph.txt` và `author_id_map.tsv` để lấy mẫu random walk, huấn luyện embedding, Bi-GRU, attention và MLP. Bảng chỉ số mạng (`In-Degree`, `Out-Degree`, `PageRank`) chỉ dùng để phân tích và làm baseline đặc trưng, không phải đầu vào của DeepCas.
 
 ```mermaid
 flowchart LR
@@ -20,7 +20,7 @@ flowchart LR
     TaskA --> Graph["outp/global_graph_1992_2002.pkl\n(Đồ thị nền G)"]
     TaskA --> Metrics["outp/global_node_metrics.pkl\n(Bảng chỉ số mạng O(1))"]
     Graph --> TaskB["Task B:\nLọc Cascade g_c^t"]
-    Metrics --> TaskC["Task C:\nTrích xuất Đặc trưng & ML"]
+    Metrics --> TaskC["Task C:\nRandom walk & mô hình DeepCas"]
     TaskA --> Viz["outp/global_graph_dashboard.html\noutp/global_graph_static.png"]
 ```
 
@@ -39,12 +39,12 @@ Theo đúng thiết kế của bài báo DeepCas (Mục 3.1 & 4.1):
 
 | Chỉ số | Kết quả của Nhóm | DeepCas Target (Table 1) | Mức độ Khớp & Đánh giá |
 | :--- | :--- | :--- | :--- |
-| **Số Nút (Tác giả)** | **133,857** | **131,415** | ✅ **Khớp 98.2%** (chỉ lệch 1.8% do cập nhật bản DBLP V8) |
-| **Số Cạnh (Quan hệ trích dẫn)** | **2,266,378** | **842,542** | ℹ️ Gấp 2.69x do tích Descartes giữa các nhóm đồng tác giả ($|A| \times |B|$) |
+| **Số Nút (Tác giả)** | **133,857** | **131,415** | ✅ **Phù hợp** (lệch +1.86%; nguyên nhân chưa kiểm chứng, có thể do khác phiên bản dữ liệu hoặc cách chuẩn hóa tên tác giả) |
+| **Số Cạnh (Quan hệ trích dẫn)** | **2,266,378** | **842,542** | ℹ️ Gấp 2.69x; nhiều khả năng do tích Descartes giữa các nhóm đồng tác giả ($|A| \times |B|$), chưa tách riêng để kiểm chứng |
 | **Lượt trích dẫn bài báo gốc** | **718,679 – 931,324** | **842,542** | ✅ Con số 842k của bài báo nằm đúng ở giữa khoảng này |
-| **In-degree cao nhất** | **752** | — | **Philip S. Yu** (Học giả Data Mining đầu ngành) |
-| **In-degree trung bình** | **16.93** | — | Phản ánh mức độ liên kết học thuật mật thiết |
-| **Thời gian chạy toàn bộ** | **~53 giây** | — | Tối ưu hóa đọc stream line-by-line |
+| **In-degree cao nhất** | **752** | n/a | **Philip S. Yu** (Học giả Data Mining đầu ngành) |
+| **In-degree trung bình** | **16.93** | n/a | Phản ánh mức độ liên kết học thuật mật thiết |
+| **Thời gian chạy toàn bộ** | **~53 giây** | n/a | Tối ưu hóa đọc stream line-by-line |
 
 ---
 
@@ -60,7 +60,7 @@ D:\IE403\
 │   ├── global_graph.txt             # Đồ thị chuẩn DeepCas (node_id\tnbr:weight... hoặc null)
 │   ├── author_id_map.tsv            # Ánh xạ node_id (0..133856) <-> author_name
 │   ├── global_graph_dashboard.html  # Dashboard tương tác Plotly (chạy offline)
-│   └── global_graph_static.png      # Ảnh tĩnh 6 panel phục vụ báo cáo (180 DPI)
+│   └── global_graph_static.png      # Ảnh tĩnh 8 panel phục vụ báo cáo (180 DPI)
 ├── build_global_graph.py        # Pipeline chính: Parse -> Dựng G -> Metrics -> Xuất file
 ├── compute_global_metrics.py    # Script tái tính toán metrics độc lập
 ├── visualize_global_graph.py    # Script sinh dashboard và ảnh tĩnh
@@ -106,3 +106,14 @@ with open("outp/author_id_map.tsv", "r", encoding="utf-8") as f:
 print(author_to_id["Philip S. Yu"])
 # Đồ thị chuẩn DeepCas nằm tại: outp/global_graph.txt
 ```
+
+---
+
+## 6. Hạn chế đã biết
+
+* **Tên tác giả chưa được chuẩn hóa.** Nút là chuỗi tên thô của AMiner nên cùng một người có thể có nhiều cách viết (nhiều nút), và có nút nhiễu (ví dụ tên bắt đầu bằng dấu nháy như `'Maseka Lesaoana`). Việc này làm số nút và số cạnh lệch so với bài và có thể làm nhiễu cascade.
+* **Số cạnh gấp 2.69 lần bài** (2,266,378 so với 842,542). Hai thử nghiệm dựng khác (chỉ tác giả đầu, đếm mức bài báo) đã chạy một lần và chưa được chạy lại, xem `graph_match_note.md`.
+* **26.1% nút (34,908 nút) không có cạnh đi ra.** Random walk dừng sớm ở các nút này nếu không có trạng thái nhảy, xem `docs/gen_walks_note.md` ở nhánh `task-c-deepcas-model`.
+* **Định dạng `global_graph.txt`** hiện dùng một dấu tab và xuống dòng CRLF. File gốc của tác giả DeepCas dùng hai tab giữa mã nút và danh sách hàng xóm, nên cần chốt một quy ước chung cho cả nhóm.
+* **Không `pickle.load` file `.pkl` lấy từ nguồn không tin cậy.** Hai file `.pkl` trong `outp/` do chính nhóm sinh ra; người ngoài nhóm nên dùng `global_graph.txt` và `author_id_map.tsv`.
+
