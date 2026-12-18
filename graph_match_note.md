@@ -25,13 +25,13 @@
 
 ## 3. Thử Nghiệm Các Cách Dựng Đồ Thị Khác (Tuần 2: Kiểm Tra Lệch Số Cạnh)
 
-Nhằm kiểm tra xem số cạnh **842,542** trong Table 1 của DeepCas có đạt được bằng cách dựng khác hay không (ngưỡng mục tiêu: lọt vào khoảng **±20%** của `842,542`, tức `674,034 – 1,011,050` cạnh, đồng thời giữ đúng bản chất đồ thị và số nút ~`131,415`), nhóm đã chạy thử nghiệm đối chiếu cả 3 phương án (mỗi thử nghiệm chạy một lần, chưa chạy lại để kiểm tra độ lặp) trên cùng dữ liệu `dblp.v8/dblp.txt` (1992–2002):
+Nhằm kiểm tra xem số cạnh **842,542** trong Table 1 của DeepCas có đạt được bằng cách dựng khác hay không (ngưỡng mục tiêu: lọt vào khoảng **±20%** của `842,542`, tức `674,034 – 1,011,050` cạnh, đồng thời giữ đúng bản chất đồ thị và số nút ~`131,415`), nhóm đã chạy đối chiếu các phương án trên cùng dữ liệu `dblp.v8/dblp.txt` (1992–2002) và chạy lại xác nhận tính lặp lại bằng `python run_graph_experiments.py`:
 
 | Phương án dựng đồ thị | Số Nút | Sai lệch Nút vs `131,415` | Số Cạnh | Sai lệch Cạnh vs `842,542` | Lọt ±20% Cạnh? | Đánh giá |
 | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
 | **Bản hiện tại (All Authors Cartesian)** | **133,857** | **+1.86%** | **2,266,378** | **+168.99%** | ❌ Không | Khớp sát nút tác giả (98.2%), đúng định nghĩa bài báo |
-| **Thử nghiệm 1: Chỉ lấy tác giả đầu (`a0 -> b0`)** | 71,991 | -45.22% | 348,646 | -58.62% | ❌ Không | Mất gần nửa số tác giả và thiếu nhiều cạnh |
-| **Thử nghiệm 2: Đếm ở mức bài báo (`rid -> pid`)** | 309,761 | +135.71% | 717,353 | -14.86% | ✅ Có (chỉ xét cạnh) | Sai thực thể nút (bài báo thay vì tác giả), lệch nút +135.7% |
+| **Thử nghiệm 1: Chỉ lấy tác giả đầu (`a0 -> b0`)** | 71,991 | -45.22% | 348,646 | -58.62% | ❌ Không | Mất gần nửa số tác giả và thiếu nhiều cạnh (đã chạy lại, khớp 100%) |
+| **Thử nghiệm 2: Đếm ở mức bài báo (`rid -> pid`, không lọc tác giả)** | 309,761 | +135.71% | 717,353 | -14.86% | ✅ Có (chỉ xét cạnh) | Sai thực thể nút (bài báo thay vì tác giả), lệch nút +135.7% (đã chạy lại, khớp 100%; nếu lọc có tác giả thì còn 163,522 nút / 493,422 cạnh) |
 
 ### Kết luận & Lý do giữ bản hiện tại
 * **Thử nghiệm 1 (chỉ tác giả đầu):** Không đạt ngưỡng ±20% cạnh (-58.62%) và làm hụt 45.22% số nút tác giả.

@@ -1,0 +1,79 @@
+{
+  "seed": 42,
+  "cascade_dir": "outp/cascades",
+  "splits": {
+    "train": 122797,
+    "val": 21927,
+    "test": 21336
+  },
+  "label_stats": {
+    "train_mean": 0.49732293995511917,
+    "train_std": 0.934513497353378,
+    "val_mean": 0.4018081289527893,
+    "test_mean": 0.37598825041184575
+  },
+  "features": [
+    "num_nodes",
+    "num_edges",
+    "density",
+    "mean_degree_G",
+    "mean_in_degree_G",
+    "mean_out_degree_G",
+    "mean_pagerank_G",
+    "max_pagerank_G"
+  ],
+  "models": [
+    {
+      "model": "Mean Baseline (train mean)",
+      "train_mse": 0.873315476735642,
+      "val_mse": 0.6669701228015623,
+      "test_mse": 0.6343606489861419,
+      "params": {
+        "train_mean_label": 0.49732293995511917
+      }
+    },
+    {
+      "model": "Linear Regression",
+      "train_mse": 0.6117721575570557,
+      "val_mse": 0.5193456932472605,
+      "test_mse": 0.46193202918818344,
+      "params": {
+        "features": [
+          "num_nodes",
+          "num_edges",
+          "density",
+          "mean_degree_G",
+          "mean_in_degree_G",
+          "mean_out_degree_G",
+          "mean_pagerank_G",
+          "max_pagerank_G"
+        ]
+      }
+    },
+    {
+      "model": "Gradient Boosting Regressor",
+      "train_mse": 0.5741424134677261,
+      "val_mse": 0.4653101841118893,
+      "test_mse": 0.442048616183698,
+      "params": {
+        "n_estimators": 200,
+        "learning_rate": 0.05,
+        "max_depth": 4,
+        "subsample": 0.8,
+        "random_state": 42,
+        "feature_importances": {
+          "num_nodes": 0.8566014395263795,
+          "num_edges": 0.005808977222406446,
+          "density": 0.02622227064725601,
+          "mean_degree_G": 0.04637187894226856,
+          "mean_in_degree_G": 0.012141056423958674,
+          "mean_out_degree_G": 0.040879146908939144,
+          "mean_pagerank_G": 0.004204130513363083,
+          "max_pagerank_G": 0.0077710998154285815
+        }
+      }
+    }
+  ],
+  "best_model_by_val": "Gradient Boosting Regressor",
+  "elapsed_seconds": 39.07
+}

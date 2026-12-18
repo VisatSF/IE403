@@ -144,13 +144,34 @@ Số cascade và trung bình kích thước được tính sau khi giảm một 
 
 DeepCas Table 1 (t=1) tham chiếu: 3.044/509/517 cascade; nút trung bình 16,4/10,6/8,8; cạnh trung bình 56,8/29,5/22,6 (train/val/test).
 <!-- TASK_B_STATS_END -->
+
+---
+
+## Baseline Dự đoán Quy mô Cascade (Đặc trưng Thủ công)
+
+Chạy lại toàn bộ pipeline bằng **một lệnh duy nhất** (đọc trực tiếp 3 tệp cascade chuẩn 7 trường trong `docs/CASCADE_FORMAT.md`, sử dụng `outp/author_id_map.tsv` và `outp/global_node_metrics.pkl`; không lọc thêm mẫu ngoài bộ chia train/val/test của Task B):
+
+```bash
+python baseline_cascade.py --cascade-dir outp/cascades --seed 42
+```
+
+* **Nhãn mục tiêu:** $y = \log_2(\Delta s + 1)$ (cùng công thức MSE với DeepCas).
+* **Số mẫu:** train **122,797**, val **21,927**, test **21,336** (`seed = 42`, thời gian chạy lần xác nhận này ~39.1s, kết quả lưu tại `outp/baseline_results.json`).
+* **Đặc trưng đầu vào (8 đặc trưng):** `num_nodes`, `num_edges`, `density`, `mean_degree_G`, `mean_in_degree_G`, `mean_out_degree_G`, `mean_pagerank_G`, `max_pagerank_G`.
+
+| Mô hình Baseline | Train MSE | Val MSE | Test MSE | Ghi chú cấu hình |
+|---|---:|---:|---:|---|
+| **Mean Baseline** (trung bình tập train) | 0.873315 | 0.666970 | 0.634361 | Dự đoán hằng số $\bar{y}_{\text{train}} = 0.497323$ |
+| **Linear Regression** | 0.611772 | 0.519346 | 0.461932 | `StandardScaler + LinearRegression` |
+| **Gradient Boosting Regressor** *(tốt nhất theo val)* | **0.574142** | **0.465310** | **0.442049** | `n_estimators=200, lr=0.05, max_depth=4, subsample=0.8, random_state=42` |
+
 ---
 
 ## 6. Hạn chế đã biết
 
-* **Tên tác giả chưa được chuẩn hóa.** Nút là chuỗi tên thô của AMiner nên cùng một người có thể có nhiều cách viết (nhiều nút), và có nút nhiễu (ví dụ tên bắt đầu bằng dấu nháy như `'Maseka Lesaoana`). Việc này làm số nút và số cạnh lệch so với bài và có thể làm nhiễu cascade.
-* **Số cạnh gấp 2.69 lần bài** (2,266,378 so với 842,542). Hai thử nghiệm dựng khác (chỉ tác giả đầu, đếm mức bài báo) đã chạy một lần và chưa được chạy lại, xem `graph_match_note.md`.
-* **26.1% nút (34,908 nút) không có cạnh đi ra.** Random walk dừng sớm ở các nút này nếu không có trạng thái nhảy, xem `docs/gen_walks_note.md` ở nhánh `task-c-deepcas-model`.
-* **Định dạng `global_graph.txt`** hiện dùng một dấu tab và xuống dòng CRLF. File gốc của tác giả DeepCas dùng hai tab giữa mã nút và danh sách hàng xóm, nên cần chốt một quy ước chung cho cả nhóm.
+* **Tên tác giả chưa được chuẩn hóa.** Nút là chuỗi tên thô của AMiner nên cùng một người có thể có nhiều cách viết (nhiều nút), và có nút nhiễu (ví dụ tên bắt đầu bằng dấu nháy `'Maseka Lesaoana`). Đã đo tác động bằng `python analyze_name_normalization.py` (không tạo lại `author_id_map.tsv`, chi tiết tại `docs/NAME_NORMALIZATION.md`): khi bỏ dấu nháy đầu, gộp khoảng trắng và viết thường, số nút giảm từ **133,857** xuống **133,828** (gộp **29 cặp** tên, tương ứng 0.02%).
+* **Số cạnh gấp 2.69 lần bài** (2,266,378 so với 842,542). Hai thử nghiệm dựng khác (chỉ tác giả đầu: `71,991` nút / `348,646` cạnh; mức bài báo không lọc tác giả: `309,761` nút / `717,353` cạnh) đã được chạy lại bằng `python run_graph_experiments.py` và xác nhận lặp lại hoàn toàn, xem `graph_match_note.md`.
+* **26.1% nút (34,908 nút) không có cạnh đi ra.** Random walk dừng sớm ở các nút này nếu không có trạng thái nhảy, xem `docs/gen_walks_note.md`.
+* **Định dạng `global_graph.txt`** đã được chuẩn hóa sang xuống dòng **LF** (giữ nguyên 1 dấu tab và 133,857 nút `0..133,856`), kèm `.gitattributes` để giữ LF trên Windows.
 * **Không `pickle.load` file `.pkl` lấy từ nguồn không tin cậy.** Hai file `.pkl` trong `outp/` do chính nhóm sinh ra; người ngoài nhóm nên dùng `global_graph.txt` và `author_id_map.tsv`.
 
