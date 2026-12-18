@@ -21,3 +21,6 @@ Thumbs.db
 # File tam thoi
 *.tmp
 *.log
+task_c/cache/
+task_c/data_legacy/
+*.pt

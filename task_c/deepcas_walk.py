@@ -32,13 +32,25 @@ hàng xóm đi ra là mọi hàng xóm.
 
 from __future__ import annotations
 
+import bisect
+import sys
 from dataclasses import dataclass
 from typing import Hashable, Iterable, Optional
 
 import networkx as nx
 import numpy as np
 
-__all__ = ["MODES", "RandomWalkSampler", "sample_walks", "pad_walks"]
+__all__ = ["MODES", "RandomWalkSampler", "sample_walks", "pad_walks", "configure_utf8_stdio"]
+
+
+def configure_utf8_stdio() -> None:
+    """Đặt UTF-8 cho stdout/stderr để tránh UnicodeEncodeError trên Windows (cp1252)."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8")
+            except Exception:
+                pass
 
 MODES = ("edge", "deg_c", "deg_G")
 
@@ -70,6 +82,7 @@ class _Dist:
     items: list
     probs: np.ndarray
     cdf: np.ndarray
+    cdf_list: list[float]
 
     @classmethod
     def from_scores(cls, items: list, scores: Iterable[float], alpha: float) -> "_Dist":
@@ -77,10 +90,10 @@ class _Dist:
         probs = s / s.sum()
         cdf = np.cumsum(probs)
         cdf[-1] = 1.0  # tránh lỗi làm tròn
-        return cls(items, probs, cdf)
+        return cls(items, probs, cdf, cdf.tolist())
 
     def draw(self, rng: np.random.Generator):
-        idx = int(np.searchsorted(self.cdf, rng.random(), side="right"))
+        idx = bisect.bisect_right(self.cdf_list, rng.random())
         return self.items[min(idx, len(self.items) - 1)]
 
 
@@ -127,6 +140,13 @@ class RandomWalkSampler:
         self.alpha = float(alpha)
         self.weight = weight
         self.rng = seed if isinstance(seed, np.random.Generator) else np.random.default_rng(seed)
+        if global_graph is not None:
+            if global_graph.is_directed():
+                self._global_deg = dict(global_graph.out_degree())
+            else:
+                self._global_deg = dict(global_graph.degree())
+        else:
+            self._global_deg = {}
 
     # ------------------------------------------------------------------ điểm sc(·)
     def _edge_weight(self, cascade: nx.Graph, v, u) -> float:
@@ -142,7 +162,7 @@ class RandomWalkSampler:
         if self.mode == "deg_c":
             return float(_out_degree(cascade, u))
         if self.mode == "deg_G":
-            return float(_out_degree(self.G, u))
+            return float(self._global_deg.get(u, 0))
         # "edge": bậc ra có trọng số trong cascade
         return float(sum(self._edge_weight(cascade, u, s) for s in _out_neighbors(cascade, u)))
 
@@ -220,6 +240,7 @@ def pad_walks(walks: list[list], T: int, pad=None) -> list[list]:
 
 
 if __name__ == "__main__":
+    configure_utf8_stdio()
     # Demo nhanh trên đồ thị tự tạo: python deepcas_walk.py
     G = nx.DiGraph()
     G.add_edges_from([(1, 2), (1, 3), (2, 3), (3, 4), (4, 1), (2, 5), (5, 6), (6, 1), (7, 1)])
