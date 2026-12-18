@@ -175,3 +175,23 @@ python baseline_cascade.py --cascade-dir outp/cascades --seed 42
 * **Định dạng `global_graph.txt`** đã được chuẩn hóa sang xuống dòng **LF** (giữ nguyên 1 dấu tab và 133,857 nút `0..133,856`), kèm `.gitattributes` để giữ LF trên Windows.
 * **Không `pickle.load` file `.pkl` lấy từ nguồn không tin cậy.** Hai file `.pkl` trong `outp/` do chính nhóm sinh ra; người ngoài nhóm nên dùng `global_graph.txt` và `author_id_map.tsv`.
 
+---
+
+## 7. Task C: Huấn luyện & Đánh giá Mô hình DeepCas (Thành Đạt)
+
+* **Mã nguồn & tài liệu:** [`task_c/README.md`](task_c/README.md), [`docs/gen_walks_note.md`](docs/gen_walks_note.md), [`docs/report/task_c_thanh_dat.md`](docs/report/task_c_thanh_dat.md), tổng hợp kết quả [`task_c/results/runs_summary.csv`](task_c/results/runs_summary.csv).
+* **Cấu hình chung:** `seed = 42`, `K = 200`, `T = 10`, `B = 5`, `α = 0.01`, `emb_dim = 50`, `gru_hidden = 32` (`Bi-GRU = 64`), `mlp_dims = (32, 16)`, `Adam(lr=2e-3)`, `batch_size = 256`, `eval_batch_size = 1024`, `epochs = 6`, trần thời gian `--time-limit 360` giây trên CPU (`Intel Core i7-6700`, không GPU).
+* **Quy ước lọc dữ liệu:** tập `val` và `test` giữ 100% dữ liệu của Task B (`test` chỉ đánh giá 1 lần ở cuối bằng checkpoint có `val_mse` tốt nhất); tập `train` dùng `--max-train 12000` (lấy mẫu ngẫu nhiên không hoàn lại theo `seed = 42`, **giả định của nhóm** để khống chế thời gian chạy CPU).
+
+| Lần chạy | Bộ dữ liệu | Chế độ walk | Seed | Thời gian train (tổng) | Best epoch | Train MSE | Val MSE | Test MSE |
+|---|---|---|---:|---|---:|---:|---:|---:|
+| **(a)** `run_a_legacy_degG` | Bản cũ 5 cột (`644d4e8e`, 248k/60k/62k) | `deg_G` | 42 | 398.54s (509.81s, chạm trần 360s ở ep 6) | 1 | 0.556151 | 0.514155 | 0.495306 |
+| **(b)** `run_b_final_degG` | Bản cuối 7 cột (`outp/cascades`, 122k/21.9k/21.3k) | `deg_G` | 42 | 249.02s (293.32s) | 2 | 0.809585 | 0.654055 | 0.620137 |
+| **(c)** `run_c_final_edge` | Bản cuối 7 cột (`outp/cascades`, 122k/21.9k/21.3k) | `edge` | 42 | 251.72s (296.28s) | 2 | 0.792358 | 0.645779 | 0.610506 |
+
+Lệnh chạy lại trên dữ liệu bản cuối (cần đặt `outp/cascades/cascade_{train,val,test}.txt` từ nhánh `task-b-cascades`):
+
+```bash
+python task_c/train_deepcas.py --run-name run_b_final_degG --cascade-dir outp/cascades --walk-mode deg_G --max-train 12000 --epochs 6 --batch-size 256 --eval-batch-size 1024 --lr 2e-3 --time-limit 360 --seed 42
+```
+

@@ -1,63 +1,78 @@
 # Task C – Mô hình DeepCas (Thành Đạt)
 
-Phần này cài DeepCas (Li, Ma, Guo, Mei, WWW 2017) từ random walk đến dự đoán, bằng PyTorch.
+Phần này cài DeepCas (Li, Ma, Guo, Mei, WWW 2017) từ bước đọc đồ thị, lấy mẫu random walk, tạo cache memmap đến huấn luyện và đánh giá trên dữ liệu AMiner thật bằng PyTorch.
 
 | File | Nội dung |
 | --- | --- |
-| `deepcas_walk.py` | Bước 1: lấy K = 200 chuỗi random walk × T = 10 nút từ một cascade (tuần 1) |
+| `deepcas_walk.py` | Bước 1: lấy K = 200 chuỗi random walk × T = 10 nút (`edge`, `deg_c`, `deg_G`) |
 | `deepcas_model.py` | Bước 2–4: embedding → Bi-GRU → attention hai tầng (công thức 4) → MLP |
-| `test_deepcas_walk.py`, `test_deepcas_model.py` | Kiểm thử, có cả bài chạy thử overfit 20 mẫu giả |
-| [`docs/Tom_tat_DeepCas.md`](../docs/Tom_tat_DeepCas.md) | Bản tóm tắt bài, đã sửa theo công thức (4) |
-| [`docs/gen_walks_note.md`](../docs/gen_walks_note.md) | So sánh với `gen_walks.py` của tác giả, kèm ghi chú định dạng file cho nhóm |
+| `data_loader.py` | Bộ đọc `author_id_map.tsv`, `global_graph.txt` (LF/CRLF, 1/2 tab) và `cascade_*.txt` (7 cột chuẩn & 5 cột cũ) |
+| `build_walks.py` | Sinh walks cho toàn bộ tập cascade, lưu cache `.npy` (memmap), đo độ dài & tỉ lệ nút cụt |
+| `train_deepcas.py` | Huấn luyện có `--max-train`, trần thời gian `--time-limit`, chọn mô hình theo `val`, test 1 lần ở cuối, xuất `.json`/`.csv`/`_loss.png` |
+| `test_*.py` | Bộ kiểm thử đơn vị cho walk, model, data loader và vòng huấn luyện |
+| `results/` | Kết quả `.json`, đường cong loss `_loss.png` và bảng tổng hợp `runs_summary.csv` |
+| [`docs/Tom_tat_DeepCas.md`](../docs/Tom_tat_DeepCas.md) | Bản tóm tắt mô hình theo công thức (4) |
+| [`docs/gen_walks_note.md`](../docs/gen_walks_note.md) | Số đo walk trên dữ liệu thật, quyết định về trạng thái nhảy và đối chiếu `gen_walks.py` |
+| [`docs/report/task_c_thanh_dat.md`](../docs/report/task_c_thanh_dat.md) | Báo cáo cá nhân phần Task C |
 
-## Cài đặt và chạy lại từ đầu
+## Cài đặt và chạy lại bằng một lệnh
+
+Cài thư viện (từ thư mục gốc repo, PyTorch CPU là đủ):
 
 ```bash
-cd task_c
-pip install -r requirements.txt   # torch bản CPU là đủ
-pytest -q                         # toàn bộ test của walk và model
-python deepcas_model.py           # in shape + overfit 20 mẫu giả với K = 200, T = 10
+pip install -r task_c/requirements.txt
+pytest -q task_c
 ```
 
-## Cách dùng
+Khi đã có `outp/global_graph.txt`, `outp/author_id_map.tsv` và 3 file `outp/cascades/cascade_{train,val,test}.txt` theo `docs/CASCADE_FORMAT.md`, chạy lại toàn bộ pipeline bằng **một lệnh duy nhất** (khi thay file cascade, cache tự nhận diện qua SHA-256 và sinh lại):
 
-```python
-import torch
-from deepcas_walk import RandomWalkSampler
-from deepcas_model import DeepCas, walks_to_tensor
-
-sampler = RandomWalkSampler(G, mode="deg_G", K=200, T=10, seed=42)   # G: nx.DiGraph từ Task A
-walks = [sampler.sample(g) for g in cascades]        # cascades: list nx.DiGraph, mã nút số nguyên >= 0
-x = walks_to_tensor(walks, K=200, T=10)              # (N, 200, 10), mã + 1, 0 là PAD
-sizes = torch.tensor([g.number_of_nodes() for g in cascades])
-
-model = DeepCas(n_nodes=133_857)                     # số dòng của author_id_map.tsv
-pred = model(x, sizes)                               # (N,) ≈ log2(Δs + 1)
-loss = torch.nn.functional.mse_loss(pred, y)
+```bash
+python task_c/train_deepcas.py \
+  --run-name run_b_final_degG \
+  --cascade-dir outp/cascades \
+  --walk-mode deg_G \
+  --max-train 12000 \
+  --epochs 6 \
+  --batch-size 256 \
+  --eval-batch-size 1024 \
+  --lr 2e-3 \
+  --time-limit 360 \
+  --seed 42
 ```
 
-## Quy ước
+Thử nhanh trên tập con hoặc chạy toàn tập có khống chế thời gian:
 
-- Mã nút lấy theo `outp/author_id_map.tsv` (0..n_nodes−1). `walks_to_tensor` cộng 1 để dành mã 0 cho PAD.
-- Attention theo công thức (4): trọng số của chuỗi k là (1 − a_c)^(k // B) · a_c, với a_c = p_geo^⌊log2(sz + 1)⌋ và B = 5. Trọng số của vị trí i là λ_i = softmax(·)_i, dùng chung cho mọi cascade. Chuỗi được đánh số từ 0, nên nhóm đầu có đủ B chuỗi, giống code TensorFlow của tác giả.
-- Bi-GRU chạy qua `pack_padded_sequence`, nên GRU ngược bắt đầu từ nút thật cuối cùng, và vị trí đệm có h = 0.
-- Siêu tham số mặc định lấy theo bài và code tác giả: embedding 50, GRU 32 mỗi chiều, MLP 32 → 16 → 1.
-- `sz` là số nút của cascade tại t (trường `num_nodes` trong `cascade_*.txt`).
+```bash
+python task_c/train_deepcas.py --max-train 2000 --epochs 2 --time-limit 60 --seed 42
+```
 
-## Kết quả kiểm tra
+## Siêu tham số và quy ước thực nghiệm
 
-Chạy ngày 05/12/2026 trên CPU, Python 3.11, torch 2.15.0+cpu:
+- **Kiến trúc chuẩn bài báo**: `K = 200`, `T = 10`, `B = 5`, `α = 0.01`, `emb_dim = 50` (từ điển `133,857` nút + `PAD = 0`), `gru_hidden = 32` (`Bi-GRU = 64`), `mlp_dims = (32, 16)`, `dropout = 0.0`.
+- **Tối ưu hóa**: `Adam(lr=2e-3, weight_decay=0.0)`, `batch_size = 256`, `eval_batch_size = 1024`, `clip_grad_norm = 5.0`, `seed = 42`, trần thời gian vòng huấn luyện `--time-limit 360` giây.
+- **Bộ lọc dữ liệu**:
+  - `val` và `test` giữ **100% tập bàn giao của Task B**, không lọc thêm; tập `test` chỉ đánh giá đúng 1 lần ở cuối bằng checkpoint có `val_mse` nhỏ nhất.
+  - Tập `train` dùng `--max-train 12000` (lấy mẫu ngẫu nhiên không hoàn lại theo `seed = 42`) — đây là **giả định thử nghiệm của nhóm** để khống chế thời gian chạy trên CPU (`Intel Core i7-6700`, không GPU).
 
-- `pytest -q`: 35 test đều qua, mất khoảng 9 giây (22 test cho walk, 13 test cho model).
-- Hình dạng: walks (4, 200, 10) → h(g_c) (4, 64) → f(g_c) (4,). Mô hình có 23,814 tham số khi `n_nodes = 100`.
-- Overfit 20 mẫu giả với K = 200, T = 10 và Adam lr = 0.01: MSE giảm từ 20.84 (bước 1) xuống 0.006 (bước 100), rồi 0.000000 (bước 300). Chạy mất khoảng 33 giây.
+## Kết quả 3 lần chạy (MSE trên nhãn `log2(Δs + 1)`)
 
-Test của model kiểm tra các điểm sau:
+| Lần chạy | Dữ liệu | Chế độ walk | Seed | Train dùng / Tổng | Val / Test | Best epoch | Thời gian (walk / train / tổng) | Train MSE | Val MSE | Test MSE | `p_geo` |
+|---|---|---|---|---:|---:|---:|---|---:|---:|---:|---:|
+| **(a)** `run_a_legacy_degG` | Bản cũ 5 cột (`644d4e8e`) | `deg_G` | 42 | 12,000 / 248,179 | 60,060 / 62,098 | 1 / 6 (dừng trần 360s) | 535.36s / 398.54s / 509.81s | 0.556151 | 0.514155 | 0.495306 | 0.5162 |
+| **(b)** `run_b_final_degG` | Bản cuối 7 cột (`outp/cascades`) | `deg_G` | 42 | 12,000 / 122,797 | 21,927 / 21,336 | 2 / 6 | 244.23s / 249.02s / 293.32s | 0.809585 | 0.654055 | 0.620137 | 0.5311 |
+| **(c)** `run_c_final_edge` | Bản cuối 7 cột (`outp/cascades`) | `edge` | 42 | 12,000 / 122,797 | 21,927 / 21,336 | 2 / 6 | 285.97s / 251.72s / 296.28s | 0.792358 | 0.645779 | 0.610506 | 0.5316 |
 
-- Hình dạng đầu ra.
-- Trọng số chuỗi đúng dạng hình học theo nhóm B = 5, với a_c = p_geo^⌊log2(sz+1)⌋.
-- λ có tổng bằng 1.
-- h(g_c) khớp với công thức (4) khi tính tay bằng vòng lặp.
-- Vị trí đệm có h = 0, và GRU ngược không đọc PAD.
-- Mọi tham số đều nhận được gradient, trừ dòng PAD.
-- Chạy thử overfit 20 mẫu.
+*(Ghi chú: thời gian `walk` đo ở lần sinh cache đầu tiên qua `build_walks.py`; khi chạy lại `train_deepcas.py` đã có cache memmap nên bước nạp cache mất `< 0.6s`. Ở bản cuối, mức tham chiếu dự đoán hằng số trung bình tập train `mean(y_train) = 0.4973` cho `Val MSE = 0.666970` và `Test MSE = 0.634361`.)*
+
+Lệnh chạy lại lần lượt cho `(a)` và `(c)`:
+
+```bash
+# (a) Dữ liệu bản cũ 5 cột, chế độ deg_G
+python task_c/train_deepcas.py --run-name run_a_legacy_degG --cascade-dir task_c/data_legacy --walk-mode deg_G --max-train 12000 --epochs 6 --batch-size 256 --eval-batch-size 1024 --lr 2e-3 --time-limit 360 --seed 42
+
+# (c) Dữ liệu bản cuối 7 cột, chế độ edge
+python task_c/train_deepcas.py --run-name run_c_final_edge --cascade-dir outp/cascades --walk-mode edge --max-train 12000 --epochs 6 --batch-size 256 --eval-batch-size 1024 --lr 2e-3 --time-limit 360 --seed 42
+```
+
+- Chi tiết từng lần chạy (cấu hình, lịch sử theo epoch, trọng số `λ` và `p_geo`): [`task_c/results/runs_summary.csv`](results/runs_summary.csv) và các file `task_c/results/*.json`.
+- Đường cong loss: `task_c/results/run_a_legacy_degG_loss.png`, `task_c/results/run_b_final_degG_loss.png`, `task_c/results/run_c_final_edge_loss.png`. Trên cả 3 lần chạy, chọn checkpoint theo `val` giúp dừng đúng lúc (epoch 1–2) trước khi mô hình overfit mã tác giả ở các epoch sau.

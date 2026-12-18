@@ -42,6 +42,11 @@ import torch
 from torch import nn
 from torch.nn.utils.rnn import pack_padded_sequence, pad_packed_sequence
 
+try:
+    from task_c.deepcas_walk import configure_utf8_stdio
+except ImportError:
+    from deepcas_walk import configure_utf8_stdio
+
 __all__ = ["DeepCas", "walks_to_tensor", "size_bucket", "PAD"]
 
 PAD = 0
@@ -163,12 +168,15 @@ class DeepCas(nn.Module):
         return torch.exp(group[None, :] * torch.log1p(-a_c)[:, None]) * a_c[:, None]
 
     # --------------------------------------------------------------- forward
-    def encode_sequences(self, walks: torch.Tensor) -> torch.Tensor:
-        """h_i^k: (N, K, T) mã nút -> (N, K, T, 2·gru_hidden); vị trí PAD = 0."""
-        N, K, T = walks.shape
-        flat = walks.reshape(N * K, T)
+    def _encode_flat(self, flat: torch.Tensor, T: int) -> torch.Tensor:
         lengths = (flat != PAD).sum(dim=1)
-        x = self.dropout(self.embedding(flat))                      # (N·K, T, H)
+        if int(lengths.max().item()) == 0:
+            return torch.zeros(
+                (flat.shape[0], T, self.hidden_dim),
+                dtype=self.embedding.weight.dtype,
+                device=flat.device,
+            )
+        x = self.dropout(self.embedding(flat))                      # (M, T, H)
         # pack_padded_sequence cần độ dài >= 1; chuỗi rỗng được che lại sau.
         packed = pack_padded_sequence(
             x, lengths.clamp(min=1).cpu(), batch_first=True, enforce_sorted=False
@@ -176,7 +184,25 @@ class DeepCas(nn.Module):
         out, _ = self.gru(packed)
         out, _ = pad_packed_sequence(out, batch_first=True, total_length=T)
         mask = (flat != PAD).unsqueeze(-1).to(out.dtype)
-        return (out * mask).reshape(N, K, T, self.hidden_dim)
+        return out * mask
+
+    def encode_sequences(self, walks: torch.Tensor) -> torch.Tensor:
+        """h_i^k: (N, K, T) mã nút -> (N, K, T, 2·gru_hidden); vị trí PAD = 0."""
+        N, K, T = walks.shape
+        flat = walks.reshape(N * K, T)
+        if flat.shape[0] == 0:
+            return torch.zeros(
+                (N, K, T, self.hidden_dim),
+                dtype=self.embedding.weight.dtype,
+                device=walks.device,
+            )
+        # Khi không có dropout ngẫu nhiên, chỉ chạy Bi-GRU trên các chuỗi duy nhất
+        # để tăng tốc trên CPU mà giữ nguyên kết quả và gradient.
+        if not (self.training and self.dropout.p > 0.0):
+            unique_walks, inverse = torch.unique(flat, dim=0, return_inverse=True)
+            encoded_unique = self._encode_flat(unique_walks, T)
+            return encoded_unique[inverse].reshape(N, K, T, self.hidden_dim)
+        return self._encode_flat(flat, T).reshape(N, K, T, self.hidden_dim)
 
     def graph_representation(self, walks: torch.Tensor, sizes: torch.Tensor) -> torch.Tensor:
         """h(g_c) theo công thức (4): (N, 2·gru_hidden)."""
@@ -236,6 +262,7 @@ def overfit(n: int = 20, steps: int = 300, K: int = DEFAULT_K, lr: float = 1e-2,
 
 
 if __name__ == "__main__":
+    configure_utf8_stdio()
     m = DeepCas(n_nodes=100)
     w, s, _ = make_fake_batch(4, 100)
     print("walks", tuple(w.shape), "-> h(g_c)", tuple(m.graph_representation(w, s).shape),

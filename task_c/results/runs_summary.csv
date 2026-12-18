@@ -1,0 +1,4 @@
+run_name,cascade_dir,format_version,walk_mode,seed,n_train_full,n_train_used,n_val,n_test,max_train,epochs_requested,epochs_completed,best_epoch,batch_size,lr,emb_dim,gru_hidden,mlp_dims,K,T,B,alpha,time_limit_seconds,stopped_by_time_limit,walk_seconds,train_seconds,eval_seconds,total_seconds,train_mse,val_mse,test_mse,p_geo
+run_a_legacy_degG,task_c/data_legacy,legacy,deg_G,42,248179,12000,60060,62098,12000,6,6,1,256,0.002,50,32,"32,16",200,10,5,0.01,360.0,True,0.59,398.54,102.49,509.81,0.556151,0.514155,0.495306,0.516151
+run_b_final_degG,outp/cascades,v2,deg_G,42,122797,12000,21927,21336,12000,6,6,2,256,0.002,50,32,"32,16",200,10,5,0.01,360.0,False,0.4,249.02,39.23,293.32,0.809585,0.654055,0.620137,0.53107
+run_c_final_edge,outp/cascades,v2,edge,42,122797,12000,21927,21336,12000,6,6,2,256,0.002,50,32,"32,16",200,10,5,0.01,360.0,False,0.37,251.72,39.43,296.28,0.792358,0.645779,0.610506,0.531568

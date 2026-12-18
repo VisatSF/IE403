@@ -10,7 +10,7 @@ import pytest
 import torch
 
 from deepcas_model import PAD, DeepCas, make_fake_batch, overfit, size_bucket, walks_to_tensor
-from deepcas_walk import sample_walks
+from deepcas_walk import configure_utf8_stdio, sample_walks
 
 N_NODES = 30
 
@@ -137,3 +137,43 @@ def test_overfit_20_fake_samples():
     # K nhỏ để test chạy nhanh; bản K = 200 chạy bằng `python deepcas_model.py`.
     first, final = overfit(n=20, steps=300, K=20, verbose=False)
     assert final < 0.01 and final < first / 100
+
+
+def test_unique_encode_matches_direct_encode_and_grads():
+    torch.manual_seed(7)
+    m_uniq = DeepCas(N_NODES, emb_dim=8, gru_hidden=4, K=12, T=5, B=5, mlp_dims=(8,))
+    m_direct = DeepCas(N_NODES, emb_dim=8, gru_hidden=4, K=12, T=5, B=5, mlp_dims=(8,))
+    m_direct.load_state_dict(m_uniq.state_dict())
+
+    # Batch chứa nhiều chuỗi trùng lặp và cả dòng toàn PAD
+    walks = torch.zeros((3, 12, 5), dtype=torch.long)
+    walks[0, :, 0] = 2
+    walks[1, :6, :2] = torch.tensor([3, 4])
+    walks[1, 6:, :2] = torch.tensor([3, 4])
+    walks[2, 0, :3] = torch.tensor([5, 6, 7])
+    sizes = torch.tensor([1, 2, 4])
+    y = torch.tensor([0.0, 1.0, 2.0])
+
+    pred_uniq = m_uniq(walks, sizes)
+    flat = walks.reshape(-1, 5)
+    h_direct = m_direct._encode_flat(flat, 5).reshape(3, 12, 5, 8)
+    w = m_direct.sequence_attention(sizes)[:, :, None] * m_direct.step_attention[None, None, :]
+    pred_direct = m_direct.mlp((w.unsqueeze(-1) * h_direct).sum(dim=(1, 2))).squeeze(-1)
+
+    assert torch.allclose(pred_uniq, pred_direct, atol=1e-6)
+    torch.nn.functional.mse_loss(pred_uniq, y).backward()
+    torch.nn.functional.mse_loss(pred_direct, y).backward()
+    for (n1, p1), (_, p2) in zip(m_uniq.named_parameters(), m_direct.named_parameters()):
+        assert torch.allclose(p1.grad, p2.grad, atol=1e-6), n1
+
+
+def test_configure_utf8_stdio_handles_cp1252(monkeypatch):
+    import io
+
+    raw = io.BytesIO()
+    wrapper = io.TextIOWrapper(raw, encoding="cp1252")
+    monkeypatch.setattr("sys.stdout", wrapper)
+    configure_utf8_stdio()
+    print("Tiếng Việt: đồ thị, chuỗi, mất mát Δs")
+    wrapper.flush()
+    assert "Tiếng Việt: đồ thị, chuỗi, mất mát Δs" in raw.getvalue().decode("utf-8")
