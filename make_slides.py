@@ -128,7 +128,7 @@ def slide(title: str, bullets: list[str] | None = None, image: Path | None = Non
 slide("Dự đoán lan truyền thông tin: tái hiện DeepCas trên AMiner", [
     "Môn IE403: Khai thác dữ liệu truyền thông xã hội",
     "Bài tham chiếu: DeepCas, Li, Ma, Guo, Mei, WWW 2017",
-    "Nhóm: Đăng Khoa, Tiến Đức, Thành Đạt",
+    "Nhóm: Duy Phúc (trưởng nhóm), Đăng Khoa, Tiến Đức, Thành Đạt",
 ], size_pt=24)
 slide("Bài toán", [
     "Cho đồ thị cascade của một bài báo tại thời điểm t, dự đoán Δs = |V(t+Δt)| - |V(t)|.",
