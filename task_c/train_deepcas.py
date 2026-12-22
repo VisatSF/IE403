@@ -298,6 +298,7 @@ def run_training(args: argparse.Namespace) -> dict:
         mlp_dims=mlp_dims,
         dropout=args.dropout,
         pretrained=pretrained,
+        size_feature=bool(args.size_feature),
     )
     if args.freeze_emb:
         model.embedding.weight.requires_grad_(False)
@@ -437,6 +438,7 @@ def run_training(args: argparse.Namespace) -> dict:
             "dropout": args.dropout,
             "pretrained_emb": args.pretrained_emb,
             "freeze_emb": bool(args.freeze_emb),
+            "size_feature": bool(args.size_feature),
             "batch_size": args.batch_size,
             "lr": args.lr,
             "weight_decay": args.weight_decay,
@@ -534,6 +536,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--dropout", type=float, default=0.0)
     parser.add_argument("--pretrained-emb", default=None, help="file .npy (n_nodes, emb_dim), vd. từ embed_nodes.py")
     parser.add_argument("--freeze-emb", action="store_true", help="giữ cố định embedding khởi tạo")
+    parser.add_argument("--size-feature", action="store_true", help="mở rộng so với bài: nối log2(sz+1) vào đầu vào MLP")
     parser.add_argument("--epochs", type=int, default=5)
     parser.add_argument("--batch-size", type=int, default=256)
     parser.add_argument("--eval-batch-size", type=int, default=512)

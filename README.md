@@ -215,6 +215,6 @@ python task_c/train_deepcas.py --run-name run_b_final_degG --cascade-dir outp/ca
 ## 8. Kết quả tổng hợp và chạy lại từ đầu
 
 * **Báo cáo tổng hợp:** [`docs/report/BAO_CAO_TONG_HOP.md`](docs/report/BAO_CAO_TONG_HOP.md) (dữ liệu, mô hình, bảng MSE, kiểm định t ghép cặp, hạn chế). Slide: `docs/slides/DeepCas_AMiner.pptx` (sinh bằng `make_slides.py`).
-* **Kết quả chính (test MSE trên log2(Δs + 1), 405 cascade):** dự đoán hằng số 1.684; hồi quy tuyến tính 1.190; Gradient Boosting 1.223; Features-deep (MLP) 1.194; DeepCas 1.627 đến 1.635. Trên bộ dữ liệu này DeepCas không vượt baseline đặc trưng thủ công.
+* **Kết quả chính (test MSE trên log2(Δs + 1), 405 cascade):** dự đoán hằng số 1.684; hồi quy tuyến tính 1.190; Gradient Boosting 1.211 (3 seed); Features-deep (MLP) 1.193 (3 seed); DeepCas đúng bài 1.627 đến 1.635; DeepCas + kích thước cascade (mở rộng của nhóm) 1.352 ± 0.039 (3 seed). Trên bộ dữ liệu này DeepCas không vượt baseline đặc trưng thủ công, kể cả bản mở rộng.
 * **Bộ cascade:** tái hiện gần đúng Table 1 với ngưỡng kích thước V^t >= 10 (giả định của nhóm), xem mục Task B ở trên.
 * **Chạy lại:** xem mục 7 của báo cáo tổng hợp. Kiểm thử: `python -m unittest test_build_cascades test_baseline_cascade` và `cd task_c && pytest -q`.

@@ -90,5 +90,8 @@ Tuỳ chọn mới của `train_deepcas.py`: `--pretrained-emb file.npy` (ma tr�
 | `n2v_frozen_edge` | node2vec, cố định | `edge` | 1.759 | 1.627 |
 | `n2v_frozen_degG` | node2vec, cố định | `deg_G` | 1.765 | 1.635 |
 | `n2v_finetune_edge` | node2vec, tinh chỉnh | `edge` | 2.349 | 2.499 |
+| `n2v_size_degG_s42` | node2vec, cố định, `--size-feature` | `deg_G` | 1.399 | 1.392 |
+| `n2v_size_degG_s43` | như trên | `deg_G` | 1.392 | 1.315 |
+| `n2v_size_degG_s44` | như trên | `deg_G` | 1.419 | 1.349 |
 
-Lần `n2v_finetune_edge` chỉ chạy được 3 epoch trong trần thời gian nên chưa kết luận được. Dự đoán hằng số có test MSE 1.684, các baseline đặc trưng 1.19 đến 1.22; so sánh đầy đủ và kiểm định t ghép cặp ở `docs/report/BAO_CAO_TONG_HOP.md`. Thống kê walk trên bộ mới (train): chuỗi dài trung bình 6.96 (`edge`) và 6.06 (`deg_G`), 1.9% cascade không có cạnh, 46% (`edge`) và 51% (`deg_G`) chuỗi bị cắt vì nút cụt.
+`--size-feature` là mở rộng của nhóm (không có trong bài): nối log2(sz + 1) / 4 vào h(g_c) trước MLP; ba seed cho test MSE trung bình 1.352 ± 0.039. Lần `n2v_finetune_edge` chỉ chạy được 3 epoch trong trần thời gian nên chưa kết luận được. Dự đoán hằng số có test MSE 1.684, các baseline đặc trưng 1.19 đến 1.22; so sánh đầy đủ và kiểm định t ghép cặp ở `docs/report/BAO_CAO_TONG_HOP.md`. Thống kê walk trên bộ mới (train): chuỗi dài trung bình 6.96 (`edge`) và 6.06 (`deg_G`), 1.9% cascade không có cạnh, 46% (`edge`) và 51% (`deg_G`) chuỗi bị cắt vì nút cụt.
