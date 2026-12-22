@@ -27,3 +27,6 @@ Thumbs.db
 task_c/cache/
 task_c/data_legacy/
 *.pt
+
+# Embedding node2vec sinh lai bang task_c/embed_nodes.py
+outp/node2vec_*.npy

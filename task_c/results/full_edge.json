@@ -1,0 +1,342 @@
+{
+  "run_name": "full_edge",
+  "command": "python task_c/train_deepcas.py --run-name full_edge --cascade-dir outp/cascades --walk-mode edge --epochs 20 --batch-size 64 --eval-batch-size 256 --lr 2e-3 --time-limit 1500 --seed 42",
+  "cascade_dir": "outp\\cascades",
+  "global_graph": "outp\\global_graph.txt",
+  "format_version": "v2",
+  "train_filter": "theo bộ cascade bàn giao của Task B, không lọc thêm",
+  "walk_mode": "edge",
+  "seed": 42,
+  "n_nodes": 133857,
+  "n_train_full": 3979,
+  "n_train_used": 3979,
+  "n_val": 443,
+  "n_test": 405,
+  "hyperparams": {
+    "emb_dim": 50,
+    "gru_hidden": 32,
+    "mlp_dims": [
+      32,
+      16
+    ],
+    "K": 200,
+    "T": 10,
+    "B": 5,
+    "alpha": 0.01,
+    "dropout": 0.0,
+    "batch_size": 64,
+    "lr": 0.002,
+    "weight_decay": 0.0,
+    "epochs_requested": 20,
+    "max_train": null,
+    "time_limit_seconds": 1500.0
+  },
+  "epochs_completed": 20,
+  "best_epoch": 4,
+  "stopped_by_time_limit": false,
+  "timing_seconds": {
+    "walk_cache": 40.79,
+    "train": 1398.86,
+    "final_eval": 13.26,
+    "total": 1457.75
+  },
+  "metrics_mse_log2": {
+    "train": 1.240327,
+    "val": 2.127953,
+    "test": 2.047545
+  },
+  "learned_attention": {
+    "p_geo": 0.583549,
+    "step_attention": [
+      0.164627,
+      0.163114,
+      0.128882,
+      0.084242,
+      0.079301,
+      0.075654,
+      0.07488,
+      0.075046,
+      0.075505,
+      0.078748
+    ]
+  },
+  "walk_stats": {
+    "train": {
+      "split": "train",
+      "cascade_path": "outp\\cascades\\cascade_train.txt",
+      "format_version": "v2",
+      "mode": "edge",
+      "K": 200,
+      "T": 10,
+      "alpha": 0.01,
+      "seed": 42,
+      "num_cascades": 3979,
+      "avg_num_nodes": 15.9744,
+      "avg_num_edges": 23.5499,
+      "zero_edge_cascades": 74,
+      "zero_edge_cascade_rate": 0.018598,
+      "total_walks": 795800,
+      "avg_walk_length": 6.9626,
+      "truncated_by_dead_end_walks": 369051,
+      "truncated_by_dead_end_rate": 0.463748,
+      "len1_walks": 19232,
+      "len1_walk_rate": 0.024167,
+      "full_len_T_walks": 426749,
+      "full_len_T_rate": 0.536252,
+      "avg_walk_length_with_edges": 7.0755,
+      "truncated_by_dead_end_rate_with_edges": 0.453586,
+      "length_histogram": {
+        "1": 19232,
+        "2": 161507,
+        "3": 60335,
+        "4": 36903,
+        "5": 26179,
+        "6": 21318,
+        "7": 16925,
+        "8": 14699,
+        "9": 11953,
+        "10": 426749
+      },
+      "build_seconds": 20.73
+    },
+    "val": {
+      "split": "val",
+      "cascade_path": "outp\\cascades\\cascade_val.txt",
+      "format_version": "v2",
+      "mode": "edge",
+      "K": 200,
+      "T": 10,
+      "alpha": 0.01,
+      "seed": 42,
+      "num_cascades": 443,
+      "avg_num_nodes": 16.9391,
+      "avg_num_edges": 16.991,
+      "zero_edge_cascades": 24,
+      "zero_edge_cascade_rate": 0.054176,
+      "total_walks": 88600,
+      "avg_walk_length": 6.2991,
+      "truncated_by_dead_end_walks": 46318,
+      "truncated_by_dead_end_rate": 0.522777,
+      "len1_walks": 5789,
+      "len1_walk_rate": 0.065339,
+      "full_len_T_walks": 42282,
+      "full_len_T_rate": 0.477223,
+      "avg_walk_length_with_edges": 6.6027,
+      "truncated_by_dead_end_rate_with_edges": 0.495442,
+      "length_histogram": {
+        "1": 5789,
+        "2": 22988,
+        "3": 6622,
+        "4": 3274,
+        "5": 2242,
+        "6": 1762,
+        "7": 1402,
+        "8": 1191,
+        "9": 1048,
+        "10": 42282
+      },
+      "build_seconds": 2.43
+    },
+    "test": {
+      "split": "test",
+      "cascade_path": "outp\\cascades\\cascade_test.txt",
+      "format_version": "v2",
+      "mode": "edge",
+      "K": 200,
+      "T": 10,
+      "alpha": 0.01,
+      "seed": 42,
+      "num_cascades": 405,
+      "avg_num_nodes": 16.0667,
+      "avg_num_edges": 11.8691,
+      "zero_edge_cascades": 27,
+      "zero_edge_cascade_rate": 0.066667,
+      "total_walks": 81000,
+      "avg_walk_length": 5.8232,
+      "truncated_by_dead_end_walks": 46053,
+      "truncated_by_dead_end_rate": 0.568556,
+      "len1_walks": 6657,
+      "len1_walk_rate": 0.082185,
+      "full_len_T_walks": 34947,
+      "full_len_T_rate": 0.431444,
+      "avg_walk_length_with_edges": 6.1678,
+      "truncated_by_dead_end_rate_with_edges": 0.537738,
+      "length_histogram": {
+        "1": 6657,
+        "2": 26036,
+        "3": 4913,
+        "4": 2645,
+        "5": 1708,
+        "6": 1402,
+        "7": 1044,
+        "8": 927,
+        "9": 721,
+        "10": 34947
+      },
+      "build_seconds": 2.1
+    }
+  },
+  "history": [
+    {
+      "epoch": 1,
+      "steps_samples": 3979,
+      "train_mse": 4.22076,
+      "val_mse": 2.958676,
+      "p_geo": 0.531605,
+      "elapsed_seconds": 78.43
+    },
+    {
+      "epoch": 2,
+      "steps_samples": 3979,
+      "train_mse": 2.328738,
+      "val_mse": 2.483035,
+      "p_geo": 0.556247,
+      "elapsed_seconds": 149.15
+    },
+    {
+      "epoch": 3,
+      "steps_samples": 3979,
+      "train_mse": 1.771752,
+      "val_mse": 2.159069,
+      "p_geo": 0.572418,
+      "elapsed_seconds": 221.27
+    },
+    {
+      "epoch": 4,
+      "steps_samples": 3979,
+      "train_mse": 1.435393,
+      "val_mse": 2.127953,
+      "p_geo": 0.583549,
+      "elapsed_seconds": 293.66
+    },
+    {
+      "epoch": 5,
+      "steps_samples": 3979,
+      "train_mse": 1.194682,
+      "val_mse": 2.251299,
+      "p_geo": 0.593978,
+      "elapsed_seconds": 357.48
+    },
+    {
+      "epoch": 6,
+      "steps_samples": 3979,
+      "train_mse": 1.032916,
+      "val_mse": 2.260151,
+      "p_geo": 0.602394,
+      "elapsed_seconds": 420.39
+    },
+    {
+      "epoch": 7,
+      "steps_samples": 3979,
+      "train_mse": 0.87686,
+      "val_mse": 2.331765,
+      "p_geo": 0.610635,
+      "elapsed_seconds": 487.26
+    },
+    {
+      "epoch": 8,
+      "steps_samples": 3979,
+      "train_mse": 0.749869,
+      "val_mse": 2.456244,
+      "p_geo": 0.616869,
+      "elapsed_seconds": 564.22
+    },
+    {
+      "epoch": 9,
+      "steps_samples": 3979,
+      "train_mse": 0.634977,
+      "val_mse": 2.799306,
+      "p_geo": 0.622847,
+      "elapsed_seconds": 633.27
+    },
+    {
+      "epoch": 10,
+      "steps_samples": 3979,
+      "train_mse": 0.538204,
+      "val_mse": 2.888834,
+      "p_geo": 0.629,
+      "elapsed_seconds": 714.72
+    },
+    {
+      "epoch": 11,
+      "steps_samples": 3979,
+      "train_mse": 0.468852,
+      "val_mse": 2.768923,
+      "p_geo": 0.633253,
+      "elapsed_seconds": 806.78
+    },
+    {
+      "epoch": 12,
+      "steps_samples": 3979,
+      "train_mse": 0.421381,
+      "val_mse": 2.712955,
+      "p_geo": 0.6373,
+      "elapsed_seconds": 864.88
+    },
+    {
+      "epoch": 13,
+      "steps_samples": 3979,
+      "train_mse": 0.3666,
+      "val_mse": 2.904477,
+      "p_geo": 0.641089,
+      "elapsed_seconds": 938.92
+    },
+    {
+      "epoch": 14,
+      "steps_samples": 3979,
+      "train_mse": 0.321013,
+      "val_mse": 2.899019,
+      "p_geo": 0.644462,
+      "elapsed_seconds": 1013.59
+    },
+    {
+      "epoch": 15,
+      "steps_samples": 3979,
+      "train_mse": 0.298623,
+      "val_mse": 2.99259,
+      "p_geo": 0.647374,
+      "elapsed_seconds": 1073.02
+    },
+    {
+      "epoch": 16,
+      "steps_samples": 3979,
+      "train_mse": 0.259776,
+      "val_mse": 3.230955,
+      "p_geo": 0.649893,
+      "elapsed_seconds": 1163.13
+    },
+    {
+      "epoch": 17,
+      "steps_samples": 3979,
+      "train_mse": 0.232239,
+      "val_mse": 3.114405,
+      "p_geo": 0.651893,
+      "elapsed_seconds": 1235.14
+    },
+    {
+      "epoch": 18,
+      "steps_samples": 3979,
+      "train_mse": 0.21085,
+      "val_mse": 3.032851,
+      "p_geo": 0.654084,
+      "elapsed_seconds": 1293.13
+    },
+    {
+      "epoch": 19,
+      "steps_samples": 3979,
+      "train_mse": 0.190028,
+      "val_mse": 3.166884,
+      "p_geo": 0.655635,
+      "elapsed_seconds": 1352.51
+    },
+    {
+      "epoch": 20,
+      "steps_samples": 3979,
+      "train_mse": 0.176881,
+      "val_mse": 3.099876,
+      "p_geo": 0.656921,
+      "elapsed_seconds": 1398.86
+    }
+  ],
+  "loss_plot": "task_c\\results\\full_edge_loss.png"
+}

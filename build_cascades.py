@@ -1,12 +1,20 @@
 #!/usr/bin/env python3
 """Build DeepCas-style AMiner paper cascades and regression targets.
 
-The script uses paper publication years as the available temporal signal. For a
-paper published in year y, V^t contains its authors plus authors of papers
-citing it in years y+1..y+t; V^(t+dt) extends this through y+t+dt. Cascade
-edges are the induced subgraph of the static historical G. This convention is
-documented because the AMiner dump contains years, not exact publication or
-citation timestamps.
+The AMiner dump contains publication years, not exact dates. For a root paper
+published in year y, V^t holds its authors plus the authors of papers citing it
+in years y..y+t (``--exclude-same-year`` starts at y+1); V^(t+dt) extends this
+through y+t+dt. Cascade edges are the subgraph of the static historical G
+induced by V^t (DeepCas section 3.1). Only authors that exist in G are kept.
+
+DeepCas Table 1 reports about 3,000 training cascades, which is far fewer than
+the number of AMiner papers from 2003 to 2007. The paper does not state its
+selection rule. ``--min-size`` (default 10) keeps cascades with |V^t| >= 10,
+the simplest rule that brings the counts and mean sizes close to Table 1. It
+is an assumption of this project and is listed as such in the README.
+
+Memory: the dump is streamed twice and only compact integer sets are kept, so
+the script runs in roughly 1 GB of RAM instead of loading all 3.2M papers.
 """
 
 from __future__ import annotations
@@ -19,72 +27,55 @@ import statistics
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable
+from typing import Iterable, Iterator
 
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-import networkx as nx
 
-
-@dataclass
-class Paper:
-    """Minimal AMiner record needed for cascade construction."""
-
-    paper_id: str
-    year: int | None
-    authors: tuple[str, ...]
-    references: tuple[str, ...]
+PAPER_COUNTS = {"train": 3044, "val": 509, "test": 517}
 
 
 @dataclass
 class Cascade:
-    """One paper cascade, its observed graph, and future-growth target."""
+    """One paper cascade (integer author IDs), its induced graph, and target."""
 
     paper_id: str
     year: int
-    start_author: str
-    nodes: set[str]
-    edges: dict[tuple[str, str], int]
+    start_node: int
+    nodes: frozenset[int]
+    edges: dict[tuple[int, int], int]
     delta_s: int
     label: float
     has_citation_in_t: bool
 
 
-def parse_aminer(path: Path) -> dict[str, Paper]:
-    """Stream-parse AMiner's #index/#t/#@/#% records into a paper map."""
-    papers: dict[str, Paper] = {}
-    fields: dict[str, object] = {}
-
-    def flush() -> None:
-        pid = fields.get("id")
-        if pid:
-            papers[str(pid)] = Paper(
-                paper_id=str(pid),
-                year=fields.get("year") if isinstance(fields.get("year"), int) else None,
-                authors=tuple(fields.get("authors", ())),
-                references=tuple(fields.get("references", ())),
-            )
-
+def iter_records(path: Path) -> Iterator[tuple[str, int | None, tuple[str, ...], list[str]]]:
+    """Stream AMiner's #index/#t/#@/#% records as (id, year, authors, refs)."""
+    pid: str | None = None
+    year: int | None = None
+    authors: tuple[str, ...] = ()
+    refs: list[str] = []
     with path.open("r", encoding="utf-8", errors="replace") as source:
         for raw in source:
             line = raw.rstrip("\r\n")
             if not line:
-                flush()
-                fields = {}
+                if pid:
+                    yield pid, year, authors, refs
+                pid, year, authors, refs = None, None, (), []
             elif line.startswith("#index"):
-                fields["id"] = line[6:].strip()
+                pid = line[6:].strip()
             elif line.startswith("#t"):
                 try:
-                    fields["year"] = int(line[2:].strip())
+                    year = int(line[2:].strip())
                 except ValueError:
-                    fields.pop("year", None)
+                    year = None
             elif line.startswith("#@"):
-                fields["authors"] = tuple(a.strip() for a in line[2:].split(",") if a.strip())
-            elif line.startswith("#%"):  # reference paper id
-                fields.setdefault("references", []).append(line[2:].strip())
-    flush()
-    return papers
+                authors = tuple(a.strip() for a in line[2:].split(",") if a.strip())
+            elif line.startswith("#%"):
+                refs.append(line[2:].strip())
+    if pid:
+        yield pid, year, authors, refs
 
 
 def load_author_ids(path: Path) -> dict[str, int]:
@@ -107,100 +98,111 @@ def load_author_ids(path: Path) -> dict[str, int]:
     return result
 
 
-def load_global_graph(path: Path, id_map: dict[str, int]) -> nx.DiGraph:
-    """Read the DeepCas adjacency text and map integer IDs back to authors."""
-    id_to_author = {node_id: author for author, node_id in id_map.items()}
-    graph = nx.DiGraph()
-    with path.open("r", encoding="utf-8") as source:
+def load_global_graph(path: Path, n_nodes: int) -> dict[int, dict[int, int]]:
+    """Read the DeepCas adjacency text (1 or 2 tabs, LF or CRLF) as nested dicts."""
+    adj: dict[int, dict[int, int]] = {}
+    with path.open("r", encoding="utf-8", newline="") as source:
         for line_no, raw in enumerate(source, start=1):
-            columns = raw.rstrip("\r\n").split("\t")
-            if not columns or not columns[0]:
+            columns = [c for c in raw.rstrip("\r\n").split("\t") if c != ""]
+            if not columns:
                 continue
             try:
                 source_id = int(columns[0])
             except ValueError as exc:
                 raise ValueError(f"Invalid source node ID on graph line {line_no}") from exc
-            if source_id not in id_to_author:
+            if not 0 <= source_id < n_nodes:
                 raise ValueError(f"Node ID {source_id} on graph line {line_no} is missing from author map")
-            source_author = id_to_author[source_id]
-            graph.add_node(source_author)
+            nbrs: dict[int, int] = {}
             for token in columns[1:]:
-                if token == "null" or not token:
+                if token == "null":
                     continue
                 try:
                     target_text, weight_text = token.split(":", 1)
                     target_id, weight = int(target_text), int(weight_text)
                 except ValueError as exc:
                     raise ValueError(f"Invalid edge token {token!r} on graph line {line_no}") from exc
-                if target_id not in id_to_author:
+                if not 0 <= target_id < n_nodes:
                     raise ValueError(f"Target node ID {target_id} on graph line {line_no} is missing from author map")
-                graph.add_edge(source_author, id_to_author[target_id], weight=weight)
-    return graph
+                nbrs[target_id] = weight
+            adj[source_id] = nbrs
+    return adj
+
+
+@dataclass
+class RootWindow:
+    """Authors of a root paper and of its citers, bucketed by citation year offset."""
+
+    year: int
+    authors: tuple[int, ...]
+    first_author: int
+    by_offset: list[set[int]]
+
+
+def collect_windows(
+    path: Path, id_map: dict[str, int], max_offset: int
+) -> tuple[dict[str, RootWindow], dict[str, int]]:
+    """Two streaming passes: pick root papers, then bucket citing authors by year offset."""
+    dropped: dict[str, int] = defaultdict(int)
+    roots: dict[str, RootWindow] = {}
+    for pid, year, authors, _refs in iter_records(path):
+        if year is None or not 2003 <= year <= 2009:
+            continue
+        if not authors or authors[0] not in id_map:
+            dropped["first_author_not_in_global_graph"] += 1
+            continue
+        ids = tuple(dict.fromkeys(id_map[a] for a in authors if a in id_map))
+        roots[pid] = RootWindow(year, ids, id_map[authors[0]], [set() for _ in range(max_offset + 1)])
+    print(f"Pass 1: {len(roots):,} root papers (2003-2009, first author in G)")
+    for pid, year, authors, refs in iter_records(path):
+        if year is None or year < 2003 or not refs:
+            continue
+        ids = [id_map[a] for a in authors if a in id_map]
+        if not ids:
+            continue
+        for ref in set(refs):
+            window = roots.get(ref)
+            if window is None or ref == pid:
+                continue
+            offset = year - window.year
+            if 0 <= offset <= max_offset:
+                window.by_offset[offset].update(ids)
+    print("Pass 2: citing authors attached")
+    return roots, dropped
 
 
 def construct_cascades(
-    papers: dict[str, Paper],
-    graph: nx.DiGraph,
-    id_map: dict[str, int],
+    windows: dict[str, RootWindow],
+    adj: dict[int, dict[int, int]],
     t_years: int,
     delta_years: int,
-) -> tuple[list[Cascade], dict[str, int]]:
-    """Build temporal cascade nodes and induced historical-G edges.
-
-    A citing paper is counted once per cascade even if it has multiple authors
-    or duplicate reference records. The root paper's first author must exist
-    in G and is retained as the start node. Every cascade edge is copied from
-    G iff both endpoints belong to the observed node set.
-    """
-    ref_to_citers: dict[str, list[Paper]] = defaultdict(list)
-    for citing in papers.values():
-        if citing.year is None:
-            continue
-        for ref in set(citing.references):
-            ref_to_citers[ref].append(citing)
-
-    eligible = [p for p in papers.values() if p.year is not None and 2003 <= p.year <= 2009]
+    include_same_year: bool = True,
+) -> list[Cascade]:
+    """Build cascade nodes, induced edges of G, and the growth label."""
+    first_offset = 0 if include_same_year else 1
     cascades: list[Cascade] = []
-    dropped: dict[str, int] = defaultdict(int)
-
-    for i, root in enumerate(eligible, start=1):
-        root_authors = {a for a in root.authors if a in id_map and a in graph}
-        if not root.authors or root.authors[0] not in root_authors:
-            dropped["first_author_not_in_global_graph"] += 1
-            continue
-
-        first_nodes = set(root_authors)
-        horizon_nodes = set(root_authors)
+    for pid, w in windows.items():
+        nodes = set(w.authors)
         cited_in_t = False
-        for citing in ref_to_citers.get(root.paper_id, ()):
-            if citing.year is None or citing.year <= root.year:
-                continue
-            if root.year < citing.year <= root.year + t_years:
+        for off in range(first_offset, t_years + 1):
+            if w.by_offset[off]:
                 cited_in_t = True
-                first_nodes.update(a for a in citing.authors if a in id_map and a in graph)
-            if root.year < citing.year <= root.year + t_years + delta_years:
-                horizon_nodes.update(a for a in citing.authors if a in id_map and a in graph)
-
+                nodes.update(w.by_offset[off])
+        horizon = set(nodes)
+        for off in range(t_years + 1, t_years + delta_years + 1):
+            horizon.update(w.by_offset[off])
         # DeepCas 3.1 defines E_c^t as the edges of G induced by V_c^t.
-        edge_map = {
-            (u, v): int(data.get("weight", 1))
-            for u, v, data in graph.subgraph(first_nodes).edges(data=True)
-            if u != v
+        edges = {
+            (u, v): weight
+            for u in nodes
+            for v, weight in adj.get(u, {}).items()
+            if v in nodes and v != u
         }
-        delta_s = max(0, len(horizon_nodes) - len(first_nodes))
+        delta_s = max(0, len(horizon) - len(nodes))
         cascades.append(Cascade(
-            paper_id=root.paper_id,
-            year=root.year,
-            start_author=root.authors[0],
-            nodes=first_nodes,
-            edges=edge_map,
-            delta_s=delta_s,
-            label=math.log2(delta_s + 1),
-            has_citation_in_t=cited_in_t,
+            paper_id=pid, year=w.year, start_node=w.first_author, nodes=frozenset(nodes),
+            edges=edges, delta_s=delta_s, label=math.log2(delta_s + 1), has_citation_in_t=cited_in_t,
         ))
-        if i % 100_000 == 0:
-            print(f"Processed {i:,}/{len(eligible):,} root papers; kept {len(cascades):,}")
-    return cascades, dropped
+    return cascades
 
 
 def downsample_zero_growth(cascades: list[Cascade], seed: int) -> tuple[list[Cascade], int]:
@@ -237,25 +239,34 @@ def downsample_splits(
     return sampled, zero_counts
 
 
-def hypothesis_sets(cascades: list[Cascade]) -> dict[str, list[Cascade]]:
-    """Return reproducible filter variants for investigating Table 1 gaps."""
+def hypothesis_sets(
+    cascades: list[Cascade], min_size: int, alt_cascades: list[Cascade]
+) -> dict[str, list[Cascade]]:
+    """Filter variants investigated for the Table 1 gap; the first key is the main config."""
+    main_key = f"Cấu hình chính: kích thước V^t >= {min_size}"
     return {
-        "Mốc: bài gốc có tác giả đầu trong G": cascades,
+        main_key: [c for c in cascades if len(c.nodes) >= min_size],
+        "Không lọc kích thước (mọi bài gốc có tác giả đầu trong G)": cascades,
         "Có ít nhất một bài trích dẫn trong cửa sổ t": [c for c in cascades if c.has_citation_in_t],
-        "Kích thước cascade tối thiểu 2 nút": [c for c in cascades if len(c.nodes) >= 2],
-        "Kích thước cascade tối thiểu 5 nút": [c for c in cascades if len(c.nodes) >= 5],
+        "Kích thước V^t >= 2": [c for c in cascades if len(c.nodes) >= 2],
+        "Kích thước V^t >= 5": [c for c in cascades if len(c.nodes) >= 5],
+        "Kích thước V^t >= 8": [c for c in cascades if len(c.nodes) >= 8],
+        "Kích thước V^t >= 12": [c for c in cascades if len(c.nodes) >= 12],
+        f"Kích thước V^t >= {min_size}, không tính trích dẫn cùng năm": [c for c in alt_cascades if len(c.nodes) >= min_size],
         "Có ít nhất một cạnh cảm sinh từ G": [c for c in cascades if c.edges],
     }
 
 
-def evaluate_hypotheses(cascades: list[Cascade], seed: int) -> tuple[list[dict[str, object]], dict[str, list[Cascade]]]:
+def evaluate_hypotheses(
+    cascades: list[Cascade], min_size: int, alt_cascades: list[Cascade], seed: int
+) -> tuple[list[dict[str, object]], dict[str, list[Cascade]]]:
     """Measure post-downsampling counts and mean graph sizes for each filter."""
     rows: list[dict[str, object]] = []
     selected_main: dict[str, list[Cascade]] = {}
-    for hypothesis, candidates in hypothesis_sets(cascades).items():
+    for index, (hypothesis, candidates) in enumerate(hypothesis_sets(cascades, min_size, alt_cascades).items()):
         raw_splits = split_by_year(candidates)
         sampled, _ = downsample_splits(raw_splits, seed)
-        if hypothesis.startswith("Mốc:"):
+        if index == 0:
             selected_main = sampled
         for split, values in sampled.items():
             rows.append({
@@ -268,19 +279,17 @@ def evaluate_hypotheses(cascades: list[Cascade], seed: int) -> tuple[list[dict[s
     return rows, selected_main
 
 
-def export_split(path: Path, cascades: list[Cascade], ids: dict[str, int]) -> None:
+def export_split(path: Path, cascades: list[Cascade]) -> None:
     """Write the seven-field tab-separated cascade format."""
     with path.open("w", encoding="utf-8", newline="\n") as out:
         for cascade in cascades:
-            ordered_nodes = sorted(ids[node] for node in cascade.nodes)
+            ordered_nodes = sorted(cascade.nodes)
             if not ordered_nodes:
                 continue
-            start_id = ids[cascade.start_author]
+            start_id = cascade.start_node
             edge_tokens = [
-                f"{ids[u]}:{ids[v]}:{weight}"
-                for (u, v), weight in sorted(
-                    cascade.edges.items(), key=lambda item: (ids[item[0][0]], ids[item[0][1]])
-                )
+                f"{u}:{v}:{weight}"
+                for (u, v), weight in sorted(cascade.edges.items())
             ]
             edge_field = " ".join(edge_tokens) if edge_tokens else "null"
             node_field = " ".join(map(str, ordered_nodes))
@@ -342,11 +351,31 @@ def report_and_plot(
     return summary
 
 
+def plot_log_transform(splits: dict[str, list[Cascade]], output_png: Path) -> None:
+    """Plot the outcome before (Δs) and after (y = log2(Δs + 1)) the log transform."""
+    fig, axes = plt.subplots(1, 2, figsize=(13, 5))
+    colors = {"train": "#2878b5", "val": "#f39c34", "test": "#4b9b62"}
+    for name, values in splits.items():
+        axes[0].hist([c.delta_s for c in values], bins=40, alpha=0.55, density=True,
+                     label=f"{name} (n={len(values):,})", color=colors[name])
+        axes[1].hist([c.label for c in values], bins=40, alpha=0.55, density=True,
+                     label=f"{name} (n={len(values):,})", color=colors[name])
+    axes[0].set(title="Δs trước biến đổi log (lệch phải, đuôi dài)", xlabel="Δs thô", ylabel="Mật độ")
+    axes[1].set(title="Nhãn sau biến đổi log: y = log2(Δs + 1)", xlabel="y", ylabel="Mật độ")
+    for ax in axes:
+        ax.legend()
+        ax.grid(alpha=0.2)
+    fig.tight_layout()
+    fig.savefig(output_png, dpi=180)
+    plt.close(fig)
+
+
 def update_readme(
     path: Path,
     summary: dict[str, float | int],
     seed: int,
     hypothesis_rows: list[dict[str, object]],
+    min_size: int,
 ) -> None:
     """Replace the managed Task B section, stats, assumptions, and hypothesis table."""
     start = "<!-- TASK_B_STATS_START -->"
@@ -364,9 +393,12 @@ def update_readme(
         "`dblp.v8/dblp.txt`, `outp/global_graph.txt`, `outp/author_id_map.tsv`. "
         f"Seed: `{seed}`. Cascade gồm tác giả bài gốc và tác giả các bài trích dẫn trong cửa sổ. "
         "Cạnh là đồ thị con cảm sinh từ G: chỉ giữ cạnh có cả hai đầu trong danh sách nút, lấy trọng số từ `global_graph.txt`. "
-        "Dữ liệu chỉ có năm xuất bản nên cửa sổ thời gian là xấp xỉ theo năm. Cấu hình chính: mọi bài gốc trong 2003–2009 "
-        "có tác giả đầu tiên thuộc G; không áp thêm ngưỡng kích thước hoặc điều kiện cạnh. Các bộ lọc khác trong bảng là giả thuyết khảo sát, "
-        "không được nêu như điều kiện trong bài báo. G hiện tại có 2.266.378 cạnh, khác mốc 842.542 cạnh trong bài báo nên số cạnh cascade có thể lệch đáng kể.\n\n"
+        "Dữ liệu chỉ có năm xuất bản nên cửa sổ thời gian là xấp xỉ theo năm; trích dẫn cùng năm với bài gốc được tính vào V^t. "
+        f"Cấu hình chính: bài gốc 2003–2009 có tác giả đầu thuộc G và **kích thước V^t >= {min_size}**. Ngưỡng kích thước này là **giả định của nhóm**, "
+        "không được nêu trong bài báo: không có bộ lọc nào trong mục 4.1 giải thích việc Table 1 chỉ có khoảng 3.000 cascade train, "
+        "và ngưỡng 10 nút cho số cascade train và số nút trung bình gần Table 1 nhất trong các ngưỡng đã thử. "
+        "Số cascade val và test vẫn thấp hơn bài và số nút trung bình val và test cao hơn bài, nên bộ dữ liệu này là bản tái hiện gần đúng, không khớp hoàn toàn. "
+        "G hiện tại có 2.266.378 cạnh, gấp 2,69 lần mốc 842.542 cạnh của bài nên số cạnh cascade có thể lệch.\n\n"
         + "\n".join(rows)
         + "\n\nCảnh báo: cascade có bài gốc năm 2007 dùng trích dẫn đến hết năm 2009 để tính nhãn (`t=1`, `Δt=1`).\n\n"
         + "### Khảo sát giả thuyết lọc mẫu\n\n"
@@ -400,32 +432,37 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--t-years", type=int, default=1)
     parser.add_argument("--delta-years", type=int, default=1)
     parser.add_argument("--seed", type=int, default=403)
+    parser.add_argument("--min-size", type=int, default=10, help="keep cascades with |V^t| >= this (project assumption)")
+    parser.add_argument("--exclude-same-year", action="store_true", help="do not count citations from the root paper's own year")
     return parser.parse_args(argv)
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Run parse, graph construction, downsampling, exports, report, and README update."""
+    """Stream the dump, build cascades, downsample, export, report, and update the README."""
     args = parse_args(argv)
     for required in (args.input, args.graph, args.id_map):
         if not required.is_file():
             raise FileNotFoundError(f"Required input not found: {required}")
     id_map = load_author_ids(args.id_map)
     print(f"Loading global graph: {args.graph}")
-    graph = load_global_graph(args.graph, id_map)
+    adj = load_global_graph(args.graph, len(id_map))
+    print(f"Graph: {len(adj):,} nodes, {sum(map(len, adj.values())):,} edges")
 
-    print(f"Parsing AMiner data: {args.input}")
-    papers = parse_aminer(args.input)
-    print(f"Parsed {len(papers):,} papers")
-    cascades, dropped = construct_cascades(papers, graph, id_map, args.t_years, args.delta_years)
-    print(f"Built {len(cascades):,} primary cascades; dropped: {dict(dropped)}")
-    hypothesis_rows, sampled_splits = evaluate_hypotheses(cascades, args.seed)
-    raw_splits = split_by_year(cascades)
+    print(f"Streaming AMiner data: {args.input}")
+    windows, dropped = collect_windows(args.input, id_map, args.t_years + args.delta_years)
+    cascades = construct_cascades(windows, adj, args.t_years, args.delta_years, not args.exclude_same_year)
+    alt = construct_cascades(windows, adj, args.t_years, args.delta_years, args.exclude_same_year)
+    print(f"Built {len(cascades):,} unfiltered cascades; dropped: {dict(dropped)}")
+    hypothesis_rows, sampled_splits = evaluate_hypotheses(cascades, args.min_size, alt, args.seed)
+    kept = [c for c in cascades if len(c.nodes) >= args.min_size]
+    raw_splits = split_by_year(kept)
     _, zero_counts = downsample_splits(raw_splits, args.seed)
     args.output_dir.mkdir(parents=True, exist_ok=True)
     for name, values in sampled_splits.items():
-        export_split(args.output_dir / f"cascade_{name}.txt", values, id_map)
+        export_split(args.output_dir / f"cascade_{name}.txt", values)
     summary = report_and_plot(raw_splits, sampled_splits, zero_counts, args.output_dir / "cascade_growth_distribution.png")
-    update_readme(args.readme, summary, args.seed, hypothesis_rows)
+    plot_log_transform(sampled_splits, args.output_dir / "cascade_label_log_transform.png")
+    update_readme(args.readme, summary, args.seed, hypothesis_rows, args.min_size)
     print(f"Outputs written to {args.output_dir}")
     return 0
 

@@ -9,6 +9,7 @@ Phần này cài DeepCas (Li, Ma, Guo, Mei, WWW 2017) từ bước đọc đồ 
 | `data_loader.py` | Bộ đọc `author_id_map.tsv`, `global_graph.txt` (LF/CRLF, 1/2 tab) và `cascade_*.txt` (7 cột chuẩn & 5 cột cũ) |
 | `build_walks.py` | Sinh walks cho toàn bộ tập cascade, lưu cache `.npy` (memmap), đo độ dài & tỉ lệ nút cụt |
 | `train_deepcas.py` | Huấn luyện có `--max-train`, trần thời gian `--time-limit`, chọn mô hình theo `val`, test 1 lần ở cuối, xuất `.json`/`.csv`/`_loss.png` |
+| `embed_nodes.py` | Khởi tạo embedding bằng node2vec (p = q = 1) trên G, xuất `.npy` cho `--pretrained-emb` |
 | `test_*.py` | Bộ kiểm thử đơn vị cho walk, model, data loader và vòng huấn luyện |
 | `results/` | Kết quả `.json`, đường cong loss `_loss.png` và bảng tổng hợp `runs_summary.csv` |
 | [`docs/Tom_tat_DeepCas.md`](../docs/Tom_tat_DeepCas.md) | Bản tóm tắt mô hình theo công thức (4) |
@@ -76,3 +77,18 @@ python task_c/train_deepcas.py --run-name run_c_final_edge --cascade-dir outp/ca
 
 - Chi tiết từng lần chạy (cấu hình, lịch sử theo epoch, trọng số `λ` và `p_geo`): [`task_c/results/runs_summary.csv`](results/runs_summary.csv) và các file `task_c/results/*.json`.
 - Đường cong loss: `task_c/results/run_a_legacy_degG_loss.png`, `task_c/results/run_b_final_degG_loss.png`, `task_c/results/run_c_final_edge_loss.png`. Trên cả 3 lần chạy, chọn checkpoint theo `val` giúp dừng đúng lúc (epoch 1–2) trước khi mô hình overfit mã tác giả ở các epoch sau.
+
+## Cập nhật cuối: embedding node2vec và kết quả trên bộ cascade mới
+
+Bộ cascade được dựng lại với ngưỡng kích thước V^t >= 10 (3,979 / 443 / 405 cascade, xem `docs/report/task_b_tien_duc.md`), nên các lần chạy `run_a`, `run_b`, `run_c` ở trên (bộ 122,797 cascade) không so sánh trực tiếp với các lần chạy dưới đây.
+
+Tuỳ chọn mới của `train_deepcas.py`: `--pretrained-emb file.npy` (ma trận n_nodes x emb_dim, sinh bằng `embed_nodes.py`), `--freeze-emb`, và mỗi lần chạy ghi thêm `<run>_preds.npz` (dự đoán từng cascade val và test) cho kiểm định ghép cặp trong `compare_models.py`.
+
+| Lần chạy | Embedding | Chế độ | Val MSE | Test MSE |
+|---|---|---|---:|---:|
+| `full_edge` | học từ đầu | `edge` | 2.128 | 2.048 |
+| `n2v_frozen_edge` | node2vec, cố định | `edge` | 1.759 | 1.627 |
+| `n2v_frozen_degG` | node2vec, cố định | `deg_G` | 1.765 | 1.635 |
+| `n2v_finetune_edge` | node2vec, tinh chỉnh | `edge` | 2.349 | 2.499 |
+
+Lần `n2v_finetune_edge` chỉ chạy được 3 epoch trong trần thời gian nên chưa kết luận được. Dự đoán hằng số có test MSE 1.684, các baseline đặc trưng 1.19 đến 1.22; so sánh đầy đủ và kiểm định t ghép cặp ở `docs/report/BAO_CAO_TONG_HOP.md`. Thống kê walk trên bộ mới (train): chuỗi dài trung bình 6.96 (`edge`) và 6.06 (`deg_G`), 1.9% cascade không có cạnh, 46% (`edge`) và 51% (`deg_G`) chuỗi bị cắt vì nút cụt.
