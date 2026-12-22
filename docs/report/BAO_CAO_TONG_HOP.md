@@ -95,7 +95,7 @@ Quan sát thêm: trong Gradient Boosting, `num_nodes` (kích thước cascade) l
 ## 7. Chạy lại từ đầu
 
 ```bash
-pip install -r requirements.txt -r task_c/requirements.txt scikit-learn gensim python-pptx
+pip install -r requirements.txt -r task_c/requirements.txt scikit-learn gensim
 # dblp.v8/dblp.txt: tải dblp.v8.tgz từ trang AMiner Citation (không đưa lên git)
 python build_global_graph.py                               # G, author_id_map.tsv, global_graph.txt
 python build_cascades.py --input dblp.v8/dblp.txt          # 3 file cascade, README Task B (khoảng 3 phút)
@@ -109,7 +109,6 @@ python task_c/train_deepcas.py --run-name n2v_size_degG_s42 --walk-mode deg_G \
     --eval-batch-size 256 --lr 2e-3 --time-limit 1800 --seed 42     # lặp lại với --seed 43, 44
 python compare_models.py --deepcas task_c/results/n2v_frozen_degG_preds.npz \
     --group "DeepCas + kích thước=task_c/results/n2v_size_degG_s42_preds.npz,task_c/results/n2v_size_degG_s43_preds.npz,task_c/results/n2v_size_degG_s44_preds.npz"
-python make_slides.py
 ```
 
 Kiểm thử: `python -m unittest test_build_cascades test_baseline_cascade` và `cd task_c && pytest -q`.

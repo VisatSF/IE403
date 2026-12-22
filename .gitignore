@@ -30,3 +30,9 @@ task_c/data_legacy/
 
 # Embedding node2vec sinh lai bang task_c/embed_nodes.py
 outp/node2vec_*.npy
+
+# Tai lieu trinh bay/bao cao chi de tren may ca nhan, khong dua len GitHub
+docs/slides/
+*.pptx
+*.docx
+IE403-baocao/
