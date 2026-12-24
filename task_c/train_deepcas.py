@@ -139,6 +139,19 @@ def _evaluate_mse(
     return total_se / total_n if total_n > 0 else float("nan")
 
 
+def _predict(model: DeepCas, walks_mm: np.ndarray, sizes_mm: np.ndarray, batch_size: int) -> np.ndarray:
+    """Dự đoán f(g_c) cho toàn bộ một tập (dùng cho kiểm định ghép cặp)."""
+    model.eval()
+    out = []
+    with torch.no_grad():
+        for start in range(0, len(sizes_mm), batch_size):
+            end = min(start + batch_size, len(sizes_mm))
+            w = torch.from_numpy(np.array(walks_mm[start:end], dtype=np.int64, copy=True))
+            s_ = torch.from_numpy(np.array(sizes_mm[start:end], dtype=np.int64, copy=True))
+            out.append(model(w, s_).cpu().numpy())
+    return np.concatenate(out) if out else np.zeros(0, dtype=np.float32)
+
+
 def _plot_loss_curve(history: list[dict], best_epoch: int, out_path: Path, run_name: str) -> None:
     if not history:
         return
@@ -268,6 +281,13 @@ def run_training(args: argparse.Namespace) -> dict:
         train_filter = "theo bộ cascade bàn giao của Task B, không lọc thêm"
 
     n_train_used = len(train_indices)
+    pretrained = None
+    if args.pretrained_emb:
+        pretrained = torch.from_numpy(np.load(args.pretrained_emb).astype(np.float32))
+        if tuple(pretrained.shape) != (n_nodes, args.emb_dim):
+            raise ValueError(
+                f"--pretrained-emb có shape {tuple(pretrained.shape)}, cần {(n_nodes, args.emb_dim)}"
+            )
     model = DeepCas(
         n_nodes=n_nodes,
         emb_dim=args.emb_dim,
@@ -277,9 +297,14 @@ def run_training(args: argparse.Namespace) -> dict:
         B=args.B,
         mlp_dims=mlp_dims,
         dropout=args.dropout,
+        pretrained=pretrained,
+        size_feature=bool(args.size_feature),
     )
+    if args.freeze_emb:
+        model.embedding.weight.requires_grad_(False)
     optimizer = torch.optim.Adam(
-        model.parameters(), lr=args.lr, weight_decay=args.weight_decay
+        [p for p in model.parameters() if p.requires_grad],
+        lr=args.lr, weight_decay=args.weight_decay,
     )
 
     print(
@@ -367,6 +392,15 @@ def run_training(args: argparse.Namespace) -> dict:
     final_test_mse = _evaluate_mse(
         model, test_walks, test_sizes, test_labels, None, args.eval_batch_size
     )
+    out_dir_preds = Path(args.out_dir)
+    out_dir_preds.mkdir(parents=True, exist_ok=True)
+    np.savez(
+        out_dir_preds / f"{run_name}_preds.npz",
+        val_pred=_predict(model, val_walks, val_sizes, args.eval_batch_size),
+        val_true=np.asarray(val_labels, dtype=np.float32),
+        test_pred=_predict(model, test_walks, test_sizes, args.eval_batch_size),
+        test_true=np.asarray(test_labels, dtype=np.float32),
+    )
     eval_seconds = time.perf_counter() - t_eval_start
     total_seconds = time.perf_counter() - t_total_start
 
@@ -402,6 +436,9 @@ def run_training(args: argparse.Namespace) -> dict:
             "B": args.B,
             "alpha": args.alpha,
             "dropout": args.dropout,
+            "pretrained_emb": args.pretrained_emb,
+            "freeze_emb": bool(args.freeze_emb),
+            "size_feature": bool(args.size_feature),
             "batch_size": args.batch_size,
             "lr": args.lr,
             "weight_decay": args.weight_decay,
@@ -497,6 +534,9 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--gru-hidden", type=int, default=DEFAULT_GRU)
     parser.add_argument("--mlp-dims", default=",".join(str(x) for x in DEFAULT_MLP))
     parser.add_argument("--dropout", type=float, default=0.0)
+    parser.add_argument("--pretrained-emb", default=None, help="file .npy (n_nodes, emb_dim), vd. từ embed_nodes.py")
+    parser.add_argument("--freeze-emb", action="store_true", help="giữ cố định embedding khởi tạo")
+    parser.add_argument("--size-feature", action="store_true", help="mở rộng so với bài: nối log2(sz+1) vào đầu vào MLP")
     parser.add_argument("--epochs", type=int, default=5)
     parser.add_argument("--batch-size", type=int, default=256)
     parser.add_argument("--eval-batch-size", type=int, default=512)

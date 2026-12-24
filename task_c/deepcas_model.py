@@ -102,6 +102,7 @@ class DeepCas(nn.Module):
     mlp_dims : các tầng ẩn của MLP; tầng ra tuyến tính 1 chiều.
     pretrained : tensor (n_nodes, emb_dim) để khởi tạo embedding (vd. node2vec),
         tuỳ chọn.
+    size_feature : nối log2(sz + 1) / 4 vào h(g_c) trước MLP (mở rộng so với bài, mặc định tắt).
     dropout : dropout trên embedding (code tác giả mặc định không dùng).
     """
 
@@ -116,6 +117,7 @@ class DeepCas(nn.Module):
         mlp_dims: Sequence[int] = DEFAULT_MLP,
         pretrained: Optional[torch.Tensor] = None,
         dropout: float = 0.0,
+        size_feature: bool = False,
     ):
         super().__init__()
         if n_nodes < 1 or K < 1 or T < 1 or B < 1:
@@ -141,7 +143,9 @@ class DeepCas(nn.Module):
         self.geo_logit = nn.Parameter(torch.zeros(()))
 
         # Bước 4: MLP, tầng cuối tuyến tính.
-        layers, d = [], self.hidden_dim
+        # Mở rộng so với bài (tuỳ chọn, mặc định tắt): nối log2(sz + 1) vào đầu vào MLP.
+        self.size_feature = size_feature
+        layers, d = [], self.hidden_dim + (1 if size_feature else 0)
         for h in mlp_dims:
             layers += [nn.Linear(d, h), nn.ReLU()]
             d = h
@@ -217,7 +221,11 @@ class DeepCas(nn.Module):
         walks : LongTensor (N, K, T) từ `walks_to_tensor`.
         sizes : số nút của mỗi cascade tại t, shape (N,).
         """
-        return self.mlp(self.graph_representation(walks, sizes)).squeeze(-1)
+        h = self.graph_representation(walks, sizes)
+        if self.size_feature:
+            extra = (size_bucket(sizes) / 4.0).to(h.device, h.dtype).unsqueeze(-1)
+            h = torch.cat([h, extra], dim=-1)
+        return self.mlp(h).squeeze(-1)
 
     def _check_input(self, walks: torch.Tensor, sizes: torch.Tensor) -> None:
         if walks.dim() != 3 or walks.shape[1:] != (self.K, self.T):

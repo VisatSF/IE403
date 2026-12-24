@@ -1,0 +1,305 @@
+{
+  "run_name": "n2v_size_degG_s44",
+  "command": "python task_c/train_deepcas.py --run-name n2v_size_degG_s44 --cascade-dir outp/cascades --walk-mode deg_G --pretrained-emb outp/node2vec_50.npy --freeze-emb --size-feature --epochs 15 --batch-size 64 --eval-batch-size 256 --lr 2e-3 --time-limit 1800 --seed 44",
+  "cascade_dir": "outp\\cascades",
+  "global_graph": "outp\\global_graph.txt",
+  "format_version": "v2",
+  "train_filter": "theo bộ cascade bàn giao của Task B, không lọc thêm",
+  "walk_mode": "deg_G",
+  "seed": 44,
+  "n_nodes": 133857,
+  "n_train_full": 3979,
+  "n_train_used": 3979,
+  "n_val": 443,
+  "n_test": 405,
+  "hyperparams": {
+    "emb_dim": 50,
+    "gru_hidden": 32,
+    "mlp_dims": [
+      32,
+      16
+    ],
+    "K": 200,
+    "T": 10,
+    "B": 5,
+    "alpha": 0.01,
+    "dropout": 0.0,
+    "pretrained_emb": "outp/node2vec_50.npy",
+    "freeze_emb": true,
+    "size_feature": true,
+    "batch_size": 64,
+    "lr": 0.002,
+    "weight_decay": 0.0,
+    "epochs_requested": 15,
+    "max_train": null,
+    "time_limit_seconds": 1800.0
+  },
+  "epochs_completed": 15,
+  "best_epoch": 13,
+  "stopped_by_time_limit": true,
+  "timing_seconds": {
+    "walk_cache": 79.03,
+    "train": 1806.35,
+    "final_eval": 55.84,
+    "total": 1951.19
+  },
+  "metrics_mse_log2": {
+    "train": 1.316202,
+    "val": 1.419211,
+    "test": 1.348733
+  },
+  "learned_attention": {
+    "p_geo": 0.595891,
+    "step_attention": [
+      0.134843,
+      0.122323,
+      0.115971,
+      0.096767,
+      0.095375,
+      0.091345,
+      0.09071,
+      0.085082,
+      0.084683,
+      0.0829
+    ]
+  },
+  "walk_stats": {
+    "train": {
+      "split": "train",
+      "cascade_path": "outp\\cascades\\cascade_train.txt",
+      "format_version": "v2",
+      "mode": "deg_G",
+      "K": 200,
+      "T": 10,
+      "alpha": 0.01,
+      "seed": 44,
+      "num_cascades": 3979,
+      "avg_num_nodes": 15.9744,
+      "avg_num_edges": 23.5499,
+      "zero_edge_cascades": 74,
+      "zero_edge_cascade_rate": 0.018598,
+      "total_walks": 795800,
+      "avg_walk_length": 6.0494,
+      "truncated_by_dead_end_walks": 403838,
+      "truncated_by_dead_end_rate": 0.507462,
+      "len1_walks": 207455,
+      "len1_walk_rate": 0.260687,
+      "full_len_T_walks": 391962,
+      "full_len_T_rate": 0.492538,
+      "avg_walk_length_with_edges": 6.1451,
+      "truncated_by_dead_end_rate_with_edges": 0.498128,
+      "length_histogram": {
+        "1": 207455,
+        "2": 95281,
+        "3": 33985,
+        "4": 19894,
+        "5": 12767,
+        "6": 11254,
+        "7": 8643,
+        "8": 7957,
+        "9": 6602,
+        "10": 391962
+      },
+      "build_seconds": 40.51
+    },
+    "val": {
+      "split": "val",
+      "cascade_path": "outp\\cascades\\cascade_val.txt",
+      "format_version": "v2",
+      "mode": "deg_G",
+      "K": 200,
+      "T": 10,
+      "alpha": 0.01,
+      "seed": 44,
+      "num_cascades": 443,
+      "avg_num_nodes": 16.9391,
+      "avg_num_edges": 16.991,
+      "zero_edge_cascades": 24,
+      "zero_edge_cascade_rate": 0.054176,
+      "total_walks": 88600,
+      "avg_walk_length": 4.8468,
+      "truncated_by_dead_end_walks": 57182,
+      "truncated_by_dead_end_rate": 0.645395,
+      "len1_walks": 31643,
+      "len1_walk_rate": 0.357144,
+      "full_len_T_walks": 31418,
+      "full_len_T_rate": 0.354605,
+      "avg_walk_length_with_edges": 5.0671,
+      "truncated_by_dead_end_rate_with_edges": 0.625084,
+      "length_histogram": {
+        "1": 31643,
+        "2": 13849,
+        "3": 4315,
+        "4": 2185,
+        "5": 1484,
+        "6": 1275,
+        "7": 945,
+        "8": 839,
+        "9": 647,
+        "10": 31418
+      },
+      "build_seconds": 4.59
+    },
+    "test": {
+      "split": "test",
+      "cascade_path": "outp\\cascades\\cascade_test.txt",
+      "format_version": "v2",
+      "mode": "deg_G",
+      "K": 200,
+      "T": 10,
+      "alpha": 0.01,
+      "seed": 44,
+      "num_cascades": 405,
+      "avg_num_nodes": 16.0667,
+      "avg_num_edges": 11.8691,
+      "zero_edge_cascades": 27,
+      "zero_edge_cascade_rate": 0.066667,
+      "total_walks": 81000,
+      "avg_walk_length": 4.4075,
+      "truncated_by_dead_end_walks": 55168,
+      "truncated_by_dead_end_rate": 0.681086,
+      "len1_walks": 34331,
+      "len1_walk_rate": 0.42384,
+      "full_len_T_walks": 25832,
+      "full_len_T_rate": 0.318914,
+      "avg_walk_length_with_edges": 4.6508,
+      "truncated_by_dead_end_rate_with_edges": 0.658307,
+      "length_histogram": {
+        "1": 34331,
+        "2": 12909,
+        "3": 2870,
+        "4": 1389,
+        "5": 1005,
+        "6": 867,
+        "7": 708,
+        "8": 615,
+        "9": 474,
+        "10": 25832
+      },
+      "build_seconds": 3.69
+    }
+  },
+  "history": [
+    {
+      "epoch": 1,
+      "steps_samples": 3979,
+      "train_mse": 3.846566,
+      "val_mse": 2.740153,
+      "p_geo": 0.529483,
+      "elapsed_seconds": 125.73
+    },
+    {
+      "epoch": 2,
+      "steps_samples": 3979,
+      "train_mse": 2.048588,
+      "val_mse": 1.738677,
+      "p_geo": 0.546795,
+      "elapsed_seconds": 257.31
+    },
+    {
+      "epoch": 3,
+      "steps_samples": 3979,
+      "train_mse": 1.680682,
+      "val_mse": 1.731427,
+      "p_geo": 0.558013,
+      "elapsed_seconds": 380.56
+    },
+    {
+      "epoch": 4,
+      "steps_samples": 3979,
+      "train_mse": 1.660116,
+      "val_mse": 1.795311,
+      "p_geo": 0.566309,
+      "elapsed_seconds": 491.22
+    },
+    {
+      "epoch": 5,
+      "steps_samples": 3979,
+      "train_mse": 1.548303,
+      "val_mse": 1.577843,
+      "p_geo": 0.57359,
+      "elapsed_seconds": 604.36
+    },
+    {
+      "epoch": 6,
+      "steps_samples": 3979,
+      "train_mse": 1.50761,
+      "val_mse": 1.525101,
+      "p_geo": 0.578999,
+      "elapsed_seconds": 721.31
+    },
+    {
+      "epoch": 7,
+      "steps_samples": 3979,
+      "train_mse": 1.499151,
+      "val_mse": 1.54182,
+      "p_geo": 0.583065,
+      "elapsed_seconds": 832.98
+    },
+    {
+      "epoch": 8,
+      "steps_samples": 3979,
+      "train_mse": 1.45821,
+      "val_mse": 1.600663,
+      "p_geo": 0.586841,
+      "elapsed_seconds": 943.76
+    },
+    {
+      "epoch": 9,
+      "steps_samples": 3979,
+      "train_mse": 1.414253,
+      "val_mse": 1.456546,
+      "p_geo": 0.589391,
+      "elapsed_seconds": 1082.82
+    },
+    {
+      "epoch": 10,
+      "steps_samples": 3979,
+      "train_mse": 1.409548,
+      "val_mse": 1.458509,
+      "p_geo": 0.591486,
+      "elapsed_seconds": 1230.51
+    },
+    {
+      "epoch": 11,
+      "steps_samples": 3979,
+      "train_mse": 1.377697,
+      "val_mse": 1.449614,
+      "p_geo": 0.593607,
+      "elapsed_seconds": 1360.6
+    },
+    {
+      "epoch": 12,
+      "steps_samples": 3979,
+      "train_mse": 1.376594,
+      "val_mse": 1.464296,
+      "p_geo": 0.594742,
+      "elapsed_seconds": 1488.89
+    },
+    {
+      "epoch": 13,
+      "steps_samples": 3979,
+      "train_mse": 1.331625,
+      "val_mse": 1.419211,
+      "p_geo": 0.595891,
+      "elapsed_seconds": 1613.97
+    },
+    {
+      "epoch": 14,
+      "steps_samples": 3979,
+      "train_mse": 1.333506,
+      "val_mse": 1.424738,
+      "p_geo": 0.596737,
+      "elapsed_seconds": 1731.67
+    },
+    {
+      "epoch": 15,
+      "steps_samples": 2304,
+      "train_mse": 1.328169,
+      "val_mse": 1.426983,
+      "p_geo": 0.597044,
+      "elapsed_seconds": 1806.35
+    }
+  ],
+  "loss_plot": "task_c\\results\\n2v_size_degG_s44_loss.png"
+}

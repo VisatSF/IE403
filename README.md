@@ -8,6 +8,30 @@
 
 ---
 
+## Trạng thái hoàn thành của đồ án
+
+**Kết luận:** đồ án ở mức hoàn thành, là một bản tái hiện gần đúng và minh bạch của DeepCas trên AMiner DBLP V8 (t = 1 năm, Δt = 1 năm). Các giả định và hạn chế được nêu rõ bên dưới.
+
+| Hạng mục | Trạng thái | Ghi chú |
+|---|---|---|
+| Đồ thị toàn cục G (1992-2002) | Xong | Task A, `outp/global_graph.txt` |
+| Cascade và nhãn log2(Δs+1) | Xong, gần đúng | 3,979 / 443 / 405 (bài báo 3,044 / 509 / 517), ngưỡng \|V^t\| >= 10 là giả định của nhóm |
+| Baseline (Mean, Linear, GBR, Features-deep) | Xong | 3 seed cho GBR và MLP |
+| Random walk (3 chế độ) và mô hình DeepCas | Xong | Bi-GRU, attention hai tầng, MSE; kiểm thử `pytest` đạt |
+| Embedding node2vec khởi tạo | Xong | `task_c/embed_nodes.py` |
+| So sánh mô hình và t-test ghép cặp | Xong | `outp/model_comparison.json` |
+| Mở rộng `--size-feature` (ngoài bài báo) | Xong | 3 seed |
+| Báo cáo tổng hợp | Xong | [`docs/report/BAO_CAO_TONG_HOP.md`](docs/report/BAO_CAO_TONG_HOP.md) |
+| Slide và báo cáo Word | Xong, chỉ lưu trên máy trưởng nhóm | Không đưa lên GitHub |
+
+**Kết quả chính (test MSE, 405 cascade):** Mean 1.684; Linear 1.190; GBR 1.211; Features-deep 1.193; DeepCas đúng bài 1.627 đến 1.635; DeepCas + kích thước 1.352. DeepCas không vượt baseline đặc trưng thủ công trên bộ dữ liệu này.
+
+**Hạn chế còn lại:** quy tắc chọn cascade là giả định; thống kê val/test khác bài báo; DeepCas đúng bài chỉ 1 seed và một số lần chạy bị giới hạn thời gian; chưa cài trạng thái jump khi random walk gặp nút cụt; chưa làm Twitter và t = 2, 3 năm. Chưa chạy lại độc lập kết quả huấn luyện cũ của Đạt trên bộ dữ liệu trước.
+
+**Nhánh:** toàn bộ phần hoàn thiện nằm ở nhánh `pm-complete`, cần trưởng nhóm gộp vào `main`. `docs/REVIEW_TUAN2.md` là biên bản review tuần 2 (lịch sử), các lỗi nêu trong đó đã được xử lý.
+
+---
+
 ## 1. Tổng quan & Vai trò của Task A
 
 Trong toàn bộ pipeline của đồ án, **Task A** đóng vai trò là **Nền móng Dữ liệu Toàn cục (Global Data Foundation)**:
@@ -110,13 +134,13 @@ print(author_to_id["Philip S. Yu"])
 <!-- TASK_B_STATS_START -->
 ## Task B: Bộ dữ liệu cascade (2003–2009)
 
-Chạy lại bằng `python build_cascades.py` (có thể đặt `--seed N`). Đầu vào: `dblp.v8/dblp.txt`, `outp/global_graph.txt`, `outp/author_id_map.tsv`. Seed: `403`. Cascade gồm tác giả bài gốc và tác giả các bài trích dẫn trong cửa sổ. Cạnh là đồ thị con cảm sinh từ G: chỉ giữ cạnh có cả hai đầu trong danh sách nút, lấy trọng số từ `global_graph.txt`. Dữ liệu chỉ có năm xuất bản nên cửa sổ thời gian là xấp xỉ theo năm. Cấu hình chính: mọi bài gốc trong 2003–2009 có tác giả đầu tiên thuộc G; không áp thêm ngưỡng kích thước hoặc điều kiện cạnh. Các bộ lọc khác trong bảng là giả thuyết khảo sát, không được nêu như điều kiện trong bài báo. G hiện tại có 2.266.378 cạnh, khác mốc 842.542 cạnh trong bài báo nên số cạnh cascade có thể lệch đáng kể.
+Chạy lại bằng `python build_cascades.py` (có thể đặt `--seed N`). Đầu vào: `dblp.v8/dblp.txt`, `outp/global_graph.txt`, `outp/author_id_map.tsv`. Seed: `403`. Cascade gồm tác giả bài gốc và tác giả các bài trích dẫn trong cửa sổ. Cạnh là đồ thị con cảm sinh từ G: chỉ giữ cạnh có cả hai đầu trong danh sách nút, lấy trọng số từ `global_graph.txt`. Dữ liệu chỉ có năm xuất bản nên cửa sổ thời gian là xấp xỉ theo năm; trích dẫn cùng năm với bài gốc được tính vào V^t. Cấu hình chính: bài gốc 2003–2009 có tác giả đầu thuộc G và **kích thước V^t >= 10**. Ngưỡng kích thước này là **giả định của nhóm**, không được nêu trong bài báo: không có bộ lọc nào trong mục 4.1 giải thích việc Table 1 chỉ có khoảng 3.000 cascade train, và ngưỡng 10 nút cho số cascade train và số nút trung bình gần Table 1 nhất trong các ngưỡng đã thử. Số cascade val và test vẫn thấp hơn bài và số nút trung bình val và test cao hơn bài, nên bộ dữ liệu này là bản tái hiện gần đúng, không khớp hoàn toàn. G hiện tại có 2.266.378 cạnh, gấp 2,69 lần mốc 842.542 cạnh của bài nên số cạnh cascade có thể lệch.
 
-1. Số mẫu sau lọc và downsample: train **122,797** (DeepCas 3,044), val **21,927** (509), test **21,336** (517).
-2. Số nút trung bình/cascade: train **2.65**, val **2.32**, test **2.21**.
-3. Số cạnh trung bình/cascade: train **1.58**, val **0.78**, test **0.62**.
-4. Cascade Δs = 0 trước downsampling: **85.16%**.
-5. Cascade Δs = 0 sau downsampling: **74.16%**.
+1. Số mẫu sau lọc và downsample: train **3,979** (DeepCas 3,044), val **443** (509), test **405** (517).
+2. Số nút trung bình/cascade: train **15.97**, val **16.94**, test **16.07**.
+3. Số cạnh trung bình/cascade: train **23.55**, val **16.99**, test **11.87**.
+4. Cascade Δs = 0 trước downsampling: **15.67%**.
+5. Cascade Δs = 0 sau downsampling: **8.49%**.
 
 Cảnh báo: cascade có bài gốc năm 2007 dùng trích dẫn đến hết năm 2009 để tính nhãn (`t=1`, `Δt=1`).
 
@@ -126,21 +150,33 @@ Số cascade và trung bình kích thước được tính sau khi giảm một 
 
 | Giả thuyết | Tập | Số cascade | Nút TB | Cạnh TB |
 |---|---:|---:|---:|---:|
-| Mốc: bài gốc có tác giả đầu trong G | train | 122,797 | 2.65 | 1.58 |
-| Mốc: bài gốc có tác giả đầu trong G | val | 21,927 | 2.32 | 0.78 |
-| Mốc: bài gốc có tác giả đầu trong G | test | 21,336 | 2.21 | 0.62 |
-| Có ít nhất một bài trích dẫn trong cửa sổ t | train | 27,869 | 5.16 | 4.26 |
-| Có ít nhất một bài trích dẫn trong cửa sổ t | val | 4,981 | 4.41 | 2.16 |
-| Có ít nhất một bài trích dẫn trong cửa sổ t | test | 4,692 | 4.16 | 1.68 |
-| Kích thước cascade tối thiểu 2 nút | train | 80,196 | 3.53 | 2.41 |
-| Kích thước cascade tối thiểu 2 nút | val | 12,528 | 3.32 | 1.36 |
-| Kích thước cascade tối thiểu 2 nút | test | 11,592 | 3.23 | 1.12 |
-| Kích thước cascade tối thiểu 5 nút | train | 14,126 | 7.94 | 8.35 |
-| Kích thước cascade tối thiểu 5 nút | val | 1,831 | 7.87 | 5.10 |
-| Kích thước cascade tối thiểu 5 nút | test | 1,590 | 7.67 | 4.17 |
-| Có ít nhất một cạnh cảm sinh từ G | train | 42,170 | 4.40 | 4.60 |
-| Có ít nhất một cạnh cảm sinh từ G | val | 4,865 | 4.40 | 3.50 |
-| Có ít nhất một cạnh cảm sinh từ G | test | 4,195 | 4.31 | 3.10 |
+| Cấu hình chính: kích thước V^t >= 10 | train | 3,979 | 15.97 | 23.55 |
+| Cấu hình chính: kích thước V^t >= 10 | val | 443 | 16.94 | 16.99 |
+| Cấu hình chính: kích thước V^t >= 10 | test | 405 | 16.07 | 11.87 |
+| Không lọc kích thước (mọi bài gốc có tác giả đầu trong G) | train | 123,820 | 2.86 | 1.93 |
+| Không lọc kích thước (mọi bài gốc có tác giả đầu trong G) | val | 22,180 | 2.47 | 0.95 |
+| Không lọc kích thước (mọi bài gốc có tác giả đầu trong G) | test | 21,628 | 2.36 | 0.74 |
+| Có ít nhất một bài trích dẫn trong cửa sổ t | train | 30,874 | 5.74 | 5.46 |
+| Có ít nhất một bài trích dẫn trong cửa sổ t | val | 5,214 | 4.99 | 2.90 |
+| Có ít nhất một bài trích dẫn trong cửa sổ t | test | 5,090 | 4.71 | 2.19 |
+| Kích thước V^t >= 2 | train | 81,897 | 3.81 | 2.93 |
+| Kích thước V^t >= 2 | val | 12,835 | 3.55 | 1.64 |
+| Kích thước V^t >= 2 | test | 11,995 | 3.47 | 1.35 |
+| Kích thước V^t >= 5 | train | 16,676 | 8.57 | 9.89 |
+| Kích thước V^t >= 5 | val | 2,191 | 8.43 | 6.19 |
+| Kích thước V^t >= 5 | test | 1,972 | 8.23 | 4.95 |
+| Kích thước V^t >= 8 | train | 6,477 | 13.07 | 17.81 |
+| Kích thước V^t >= 8 | val | 770 | 13.27 | 12.08 |
+| Kích thước V^t >= 8 | test | 694 | 12.91 | 9.00 |
+| Kích thước V^t >= 12 | train | 2,643 | 18.76 | 29.90 |
+| Kích thước V^t >= 12 | val | 284 | 20.49 | 22.30 |
+| Kích thước V^t >= 12 | test | 245 | 19.76 | 15.35 |
+| Kích thước V^t >= 10, không tính trích dẫn cùng năm | train | 3,009 | 15.00 | 20.34 |
+| Kích thước V^t >= 10, không tính trích dẫn cùng năm | val | 318 | 16.25 | 14.59 |
+| Kích thước V^t >= 10, không tính trích dẫn cùng năm | test | 283 | 15.46 | 10.22 |
+| Có ít nhất một cạnh cảm sinh từ G | train | 44,030 | 4.86 | 5.46 |
+| Có ít nhất một cạnh cảm sinh từ G | val | 5,161 | 4.87 | 4.11 |
+| Có ít nhất một cạnh cảm sinh từ G | test | 4,526 | 4.83 | 3.59 |
 
 DeepCas Table 1 (t=1) tham chiếu: 3.044/509/517 cascade; nút trung bình 16,4/10,6/8,8; cạnh trung bình 56,8/29,5/22,6 (train/val/test).
 <!-- TASK_B_STATS_END -->
@@ -156,14 +192,16 @@ python baseline_cascade.py --cascade-dir outp/cascades --seed 42
 ```
 
 * **Nhãn mục tiêu:** $y = \log_2(\Delta s + 1)$ (cùng công thức MSE với DeepCas).
-* **Số mẫu:** train **122,797**, val **21,927**, test **21,336** (`seed = 42`, thời gian chạy lần xác nhận này ~39.1s, kết quả lưu tại `outp/baseline_results.json`).
+* **Số mẫu:** train **3,979**, val **443**, test **405** (`seed = 42`, bộ cascade bản cuối với ngưỡng kích thước V^t >= 10; kết quả lưu tại `outp/baseline_results.json`).
 * **Đặc trưng đầu vào (8 đặc trưng):** `num_nodes`, `num_edges`, `density`, `mean_degree_G`, `mean_in_degree_G`, `mean_out_degree_G`, `mean_pagerank_G`, `max_pagerank_G`.
 
 | Mô hình Baseline | Train MSE | Val MSE | Test MSE | Ghi chú cấu hình |
 |---|---:|---:|---:|---|
-| **Mean Baseline** (trung bình tập train) | 0.873315 | 0.666970 | 0.634361 | Dự đoán hằng số $\bar{y}_{\text{train}} = 0.497323$ |
-| **Linear Regression** | 0.611772 | 0.519346 | 0.461932 | `StandardScaler + LinearRegression` |
-| **Gradient Boosting Regressor** *(tốt nhất theo val)* | **0.574142** | **0.465310** | **0.442049** | `n_estimators=200, lr=0.05, max_depth=4, subsample=0.8, random_state=42` |
+| **Mean Baseline** (trung bình tập train) | 1.783616 | 1.872682 | 1.684266 | Dự đoán hằng số $\bar{y}_{\text{train}} = 2.634452$ |
+| **Linear Regression** | 1.364419 | 1.791931 | **1.190214** | `StandardScaler + LinearRegression`; Val MSE cao hơn nhiều Test MSE |
+| **Gradient Boosting Regressor** *(tốt nhất theo val)* | 1.009750 | **1.260552** | 1.222993 | `n_estimators=200, lr=0.05, max_depth=4, subsample=0.8, random_state=42` |
+
+Baseline mạng nơ-ron (Features-deep) và kiểm định t ghép cặp với DeepCas: `python compare_models.py`.
 
 ---
 
@@ -180,7 +218,8 @@ python baseline_cascade.py --cascade-dir outp/cascades --seed 42
 ## 7. Task C: Huấn luyện & Đánh giá Mô hình DeepCas (Thành Đạt)
 
 * **Mã nguồn & tài liệu:** [`task_c/README.md`](task_c/README.md), [`docs/gen_walks_note.md`](docs/gen_walks_note.md), [`docs/report/task_c_thanh_dat.md`](docs/report/task_c_thanh_dat.md), tổng hợp kết quả [`task_c/results/runs_summary.csv`](task_c/results/runs_summary.csv).
-* **Cấu hình chung:** `seed = 42`, `K = 200`, `T = 10`, `B = 5`, `α = 0.01`, `emb_dim = 50`, `gru_hidden = 32` (`Bi-GRU = 64`), `mlp_dims = (32, 16)`, `Adam(lr=2e-3)`, `batch_size = 256`, `eval_batch_size = 1024`, `epochs = 6`, trần thời gian `--time-limit 360` giây trên CPU (`Intel Core i7-6700`, không GPU).
+* **Lưu ý:** bảng dưới đây là các lần chạy đầu tiên trên bộ cascade **cũ** (122,797 mẫu train, ngưỡng kích thước chưa áp dụng) và chỉ giữ làm lịch sử. Kết quả trên bộ cascade bản cuối nằm ở mục 8 và `task_c/README.md` mục "Cập nhật cuối".
+* **Cấu hình chung (các lần chạy cũ):** `seed = 42`, `K = 200`, `T = 10`, `B = 5`, `α = 0.01`, `emb_dim = 50`, `gru_hidden = 32` (`Bi-GRU = 64`), `mlp_dims = (32, 16)`, `Adam(lr=2e-3)`, `batch_size = 256`, `eval_batch_size = 1024`, `epochs = 6`, trần thời gian `--time-limit 360` giây trên CPU (`Intel Core i7-6700`, không GPU).
 * **Quy ước lọc dữ liệu:** tập `val` và `test` giữ 100% dữ liệu của Task B (`test` chỉ đánh giá 1 lần ở cuối bằng checkpoint có `val_mse` tốt nhất); tập `train` dùng `--max-train 12000` (lấy mẫu ngẫu nhiên không hoàn lại theo `seed = 42`, **giả định của nhóm** để khống chế thời gian chạy CPU).
 
 | Lần chạy | Bộ dữ liệu | Chế độ walk | Seed | Thời gian train (tổng) | Best epoch | Train MSE | Val MSE | Test MSE |
@@ -195,3 +234,11 @@ Lệnh chạy lại trên dữ liệu bản cuối (cần đặt `outp/cascades/
 python task_c/train_deepcas.py --run-name run_b_final_degG --cascade-dir outp/cascades --walk-mode deg_G --max-train 12000 --epochs 6 --batch-size 256 --eval-batch-size 1024 --lr 2e-3 --time-limit 360 --seed 42
 ```
 
+---
+
+## 8. Kết quả tổng hợp và chạy lại từ đầu
+
+* **Báo cáo tổng hợp:** [`docs/report/BAO_CAO_TONG_HOP.md`](docs/report/BAO_CAO_TONG_HOP.md) (dữ liệu, mô hình, bảng MSE, kiểm định t ghép cặp, hạn chế).
+* **Kết quả chính (test MSE trên log2(Δs + 1), 405 cascade):** dự đoán hằng số 1.684; hồi quy tuyến tính 1.190; Gradient Boosting 1.211 (3 seed); Features-deep (MLP) 1.193 (3 seed); DeepCas đúng bài 1.627 đến 1.635; DeepCas + kích thước cascade (mở rộng của nhóm) 1.352 ± 0.039 (3 seed). Trên bộ dữ liệu này DeepCas không vượt baseline đặc trưng thủ công, kể cả bản mở rộng.
+* **Bộ cascade:** tái hiện gần đúng Table 1 với ngưỡng kích thước V^t >= 10 (giả định của nhóm), xem mục Task B ở trên.
+* **Chạy lại:** xem mục 7 của báo cáo tổng hợp. Kiểm thử: `python -m unittest test_build_cascades test_baseline_cascade` và `cd task_c && pytest -q`.

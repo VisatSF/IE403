@@ -177,3 +177,19 @@ def test_configure_utf8_stdio_handles_cp1252(monkeypatch):
     print("Tiếng Việt: đồ thị, chuỗi, mất mát Δs")
     wrapper.flush()
     assert "Tiếng Việt: đồ thị, chuỗi, mất mát Δs" in raw.getvalue().decode("utf-8")
+
+
+def test_size_feature_changes_input_and_trains():
+    """Tuỳ chọn size_feature nối log2(sz+1) vào MLP; mặc định tắt không đổi số tham số đầu MLP."""
+    base = DeepCas(N_NODES, emb_dim=8, gru_hidden=4, K=12, T=5, B=5, mlp_dims=(8,))
+    ext = DeepCas(N_NODES, emb_dim=8, gru_hidden=4, K=12, T=5, B=5, mlp_dims=(8,), size_feature=True)
+    assert ext.mlp[0].in_features == base.mlp[0].in_features + 1
+    walks = torch.randint(1, N_NODES + 1, (3, 12, 5))
+    out = ext(walks, torch.tensor([1, 10, 100]))
+    assert out.shape == (3,)
+    # hai cascade giống hệt nhau nhưng kích thước khác nhau phải cho dự đoán khác nhau
+    w = walks[:1].repeat(2, 1, 1)
+    p = ext(w, torch.tensor([2, 200]))
+    assert not torch.allclose(p[0], p[1])
+    out.sum().backward()
+    assert ext.mlp[0].weight.grad is not None

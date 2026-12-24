@@ -45,3 +45,11 @@ Nhận xét từ số đo thực tế:
 1. **Chưa khởi tạo embedding bằng `node2vec` trên toàn đồ thị `G`:** hiện ma trận embedding `133,858 × 50` học từ đầu, dễ overfit trên các tác giả xuất hiện ít trong tập con train.
 2. **Quy mô và độ thưa dữ liệu khác xa Table 1 của bài:** tập train của nhóm có `122,797` cascade, trung bình `2.65` nút và `65.71%` không cạnh (so với `3,044` cascade, trung bình `16.4` nút trong bài), và phải dùng `--max-train 12000` (giả định của nhóm để chạy CPU trong trần `360s`), nên không so ngang trị số MSE tuyệt đối với Table 2 của bài.
 3. **Khác biệt chi tiết huấn luyện:** bài gốc và repo tác giả dùng `RMSProp` kèm điều chuẩn L2, đồng thời chọn nút xuất phát không hoàn lại ở vòng đầu trong `gen_walks.py`.
+
+## 5. Cập nhật sau khi dựng lại bộ cascade (bổ sung của quản lý dự án)
+
+Các mục 2 và 3 ở trên đo trên bộ cascade cũ (122,797 / 21,927 / 21,336 cascade). Bộ cascade bản cuối dùng ngưỡng kích thước V^t >= 10 (3,979 / 443 / 405 cascade), và các số đo trên bộ mới nằm trong `task_c/README.md` mục "Cập nhật cuối" và `docs/report/BAO_CAO_TONG_HOP.md`. Tóm tắt:
+
+- Trên bộ mới chỉ còn 1.9% cascade train không có cạnh (trước đây 65.7%), nên lý do không thêm bước nhảy ở mục 2 (nhiều cascade không cạnh) không còn đúng với bộ mới. Chuỗi dài trung bình 6.96 (`edge`) và 6.06 (`deg_G`), nhưng 46% và 51% chuỗi vẫn bị cắt vì nút cụt. Việc có cài bước nhảy sang nút bất kỳ như mô tả của bài hay không chưa được thử trên bộ mới.
+- Test MSE trên bộ mới: 1.627 (`edge`) và 1.635 (`deg_G`) khi khởi tạo node2vec và giữ cố định; 2.048 khi embedding học từ đầu (quá khớp). Điểm chưa khớp số 1 ở mục 4 (chưa khởi tạo node2vec) đã được xử lý bằng `task_c/embed_nodes.py`.
+- DeepCas chưa vượt các baseline đặc trưng thủ công trên bộ dữ liệu này (kiểm định ghép cặp, p < 0.001); xem báo cáo tổng hợp.
